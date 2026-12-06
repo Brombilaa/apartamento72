@@ -321,7 +321,12 @@ input:hover:not(:focus),select:hover:not(:focus),textarea:hover:not(:focus){bord
   <section class="view" id="v-inicio"><div id="inicioBox"></div></section>
 
   <section class="view" id="v-compras" hidden>
-    <div class="top"><h2>Lista de compras</h2></div>
+    <div class="top"><h2>Compras</h2></div>
+    <div class="subtabs" role="tablist" aria-label="Seções de compras">
+      <button class="subtab" role="tab" data-act="csub" data-sub="lista">Lista de compras</button>
+      <button class="subtab" role="tab" data-act="csub" data-sub="fixos">Lista fixa</button>
+    </div>
+    <div class="subview" id="c-lista">
     <form class="qa" id="qaCompra">
       <input class="grow" name="nome" list="histList" placeholder="O que precisa comprar? Ex.: 2 leite" maxlength="60" required aria-label="Item" autocomplete="off">
       <datalist id="histList"></datalist>
@@ -331,6 +336,17 @@ input:hover:not(:focus),select:hover:not(:focus),textarea:hover:not(:focus){bord
     </form>
     <div class="chips" id="chips"></div>
     <div id="cmpBox"></div>
+    </div>
+    <div class="subview" id="c-fixos" hidden>
+      <p class="mute" style="margin-top:0">O que vocês sempre compram. Marque o que está faltando em casa e mande tudo de uma vez para a lista de compras.</p>
+      <form class="qa" id="qaFixo">
+        <input class="grow" name="nome" list="histList" placeholder="Item fixo. Ex.: arroz 5kg" maxlength="60" required aria-label="Item fixo" autocomplete="off">
+        <input class="qty" name="qtd" placeholder="Qtd." maxlength="12" aria-label="Quantidade de sempre">
+        <select name="cat" id="catFixo" aria-label="Categoria"></select>
+        <button class="btn">Adicionar</button>
+      </form>
+      <div id="fxBox"></div>
+    </div>
   </section>
 
   <section class="view" id="v-gastos" hidden>
@@ -417,10 +433,10 @@ const CAT_C=['Mercado','Hortifrúti','Açougue','Padaria','Limpeza','Higiene','F
 const FORMAS=['Pix','Débito','Crédito','Dinheiro','Boleto','Outro'];
 const COMODOS=['Cozinha','Sala','Quarto','Banheiro','Área de serviço','Escritório','Varanda','Geral'];
 const PRIO={alta:'Alta',media:'Média',baixa:'Baixa'};
-const COLS=['compras','gastos','contas','tarefas','metas','notas','datas','enxoval','vistoria'];
+const COLS=['compras','gastos','contas','tarefas','metas','notas','datas','enxoval','vistoria','fixos'];
 const S={};COLS.forEach(c=>S[c]=[]);
 let cfg={a:'Léo',b:'Vitória',pa:50},orc={},hist={};
-let db=null,dl=null,eu=null,gMes=mesAtual(),aMes=mesAtual(),aDia=hoje(),sub='tarefas',sheetSave=null,sheetDelete=null,undoFn=null,toastTimer=0,catSel='Mercado',ultimoBackup=null;
+let db=null,dl=null,eu=null,gMes=mesAtual(),aMes=mesAtual(),aDia=hoje(),sub='tarefas',csub='lista',sheetSave=null,sheetDelete=null,undoFn=null,toastTimer=0,catSel='Mercado',ultimoBackup=null;
 try{eu=localStorage.getItem('ap72-eu')}catch(e){}
 const N=p=>p==='a'?cfg.a:p==='b'?cfg.b:p==='rodizio'?'Revezando':'Os dois';
 const pa=()=>Math.min(100,Math.max(0,+cfg.pa||0))/100;
@@ -542,7 +558,7 @@ function rInicio(){
   const urg=pend.filter(x=>x.s.ord<=0);
   const prox=proximos(14);
   const feed=COLS.flatMap(c=>S[c].map(x=>({c,x}))).filter(o=>o.x.editadoEm).sort((a,b)=>b.x.editadoEm-a.x.editadoEm).slice(0,6);
-  const COLN={compras:'Compras',gastos:'Gastos',contas:'Contas',tarefas:'Tarefas',metas:'Metas',notas:'Notas',datas:'Agenda',enxoval:'Mudança',vistoria:'Vistoria'};
+  const COLN={compras:'Compras',gastos:'Gastos',contas:'Contas',tarefas:'Tarefas',metas:'Metas',notas:'Notas',datas:'Agenda',enxoval:'Mudança',vistoria:'Vistoria',fixos:'Lista fixa'};
   $('#inicioBox').innerHTML=
    (!eu?`<div class="card" style="margin-bottom:12px"><b>Quem está usando este aparelho?</b><p class="mute">Assim o app já sugere quem pagou, quem fez e registra quem mexeu em cada item.</p><div class="acts"><button class="btn sm" data-act="sou" data-p="a">Sou ${esc(N('a'))}</button><button class="btn sm" data-act="sou" data-p="b">Sou ${esc(N('b'))}</button></div></div>`:'')+
    (urg.length?`<div class="alerta" role="alert"><b>${urg.length===1?'1 conta precisa de atenção':urg.length+' contas precisam de atenção'}:</b> ${urg.map(x=>esc(x.c.nome)+' ('+esc(x.s.t.toLowerCase())+')').join(', ')}</div>`:'')+
@@ -572,6 +588,36 @@ function rCompras(){
   for(const cat of CAT_C){const it=pend.filter(c=>(c.cat||'Outros')===cat).sort((a,b)=>String(a.nome).localeCompare(b.nome));if(it.length)h+=`<h3>${esc(cat)}</h3><div class="list">${it.map(row).join('')}</div>`}
   if(feitos.length)h+=`<div class="top" style="margin-top:22px"><h3 style="margin:0;flex:1">No carrinho (${feitos.length})</h3><button class="btn sm ghost" data-act="limparCompras">Limpar comprados</button></div><div class="list">${feitos.map(row).join('')}</div>`;
   $('#cmpBox').innerHTML=h;
+}
+const BASICOS=[['Arroz','5kg','Mercado'],['Feijão','1kg','Mercado'],['Macarrão','','Mercado'],['Óleo','','Mercado'],['Açúcar','','Mercado'],['Sal','','Mercado'],['Café','','Mercado'],['Leite','','Mercado'],['Ovos','1dz','Mercado'],['Manteiga','','Mercado'],['Pão','','Padaria'],['Banana','','Hortifrúti'],['Tomate','','Hortifrúti'],['Cebola','','Hortifrúti'],['Alho','','Hortifrúti'],['Batata','','Hortifrúti'],['Frango','','Açougue'],['Carne moída','','Açougue'],['Detergente','','Limpeza'],['Sabão em pó','','Limpeza'],['Amaciante','','Limpeza'],['Água sanitária','','Limpeza'],['Esponja','','Limpeza'],['Saco de lixo','','Limpeza'],['Papel higiênico','','Higiene'],['Sabonete','','Higiene'],['Pasta de dente','','Higiene'],['Shampoo','','Higiene']];
+const naListaSet=()=>new Set(S.compras.filter(c=>!c.feito).map(c=>chave(c.nome)));
+function rFixos(){
+  $$('#v-compras .subtab').forEach(b=>b.setAttribute('aria-selected',b.dataset.sub===csub?'true':'false'));
+  $$('#v-compras .subview').forEach(v=>v.hidden=v.id!=='c-'+csub);
+  const nl=naListaSet(),l=S.fixos,marc=l.filter(x=>x.falta&&!nl.has(chave(x.nome)));
+  const row=x=>{const na=nl.has(chave(x.nome));return`<div class="item"${na?' style="opacity:.6"':''}><button class="chk${x.falta&&!na?' on':''}" data-act="togFixo" data-id="${esc(x.id)}" aria-label="${na?'Já está na lista: ':x.falta?'Desmarcar ':'Está faltando: '}${esc(x.nome)}"${na?' disabled':''}>${na?'•':x.falta?'✓':''}</button><button class="main" data-act="editFixo" data-id="${esc(x.id)}"><b>${esc(x.nome)}${x.qtd?' · '+esc(x.qtd):''}</b><small>${na?'Já está na lista de compras':x.falta?'Faltando':''}</small></button><button class="x" data-act="delFixo" data-id="${esc(x.id)}" aria-label="Tirar da lista fixa">×</button></div>`};
+  let h='';
+  if(!l.length)h='<div class="card empty"><p style="margin-top:0">A lista fixa está vazia. Adicione acima os itens que vocês sempre compram, ou comece por um destes:</p><div class="acts"><button class="btn sm" data-act="fixoBase">Usar uma lista básica de mercado</button>'+(S.compras.length?'<button class="btn sm ghost" data-act="fixoAtual">Copiar a lista de compras atual</button>':'')+'</div></div>';
+  else{
+    h+=`<div class="card resumo"><div class="mv"><span><b>${marc.length}</b> ${marc.length===1?'item faltando':'itens faltando'}</span><span class="acts" style="margin:0"><button class="btn sm ghost" data-act="fixoTodos">${marc.length?'Desmarcar todos':'Marcar todos'}</button><button class="btn sm" data-act="fixoEnviar"${marc.length?'':' disabled'}>${marc.length?'Pôr '+marc.length+' na lista':'Pôr na lista de compras'}</button></span></div></div>`;
+    for(const cat of CAT_C){const it=l.filter(x=>(CAT_C.includes(x.cat)?x.cat:'Outros')===cat).sort((a,b)=>String(a.nome).localeCompare(b.nome));if(it.length)h+=`<h3>${esc(cat)}</h3><div class="list">${it.map(row).join('')}</div>`}
+  }
+  $('#fxBox').innerHTML=h;
+}
+function formFixo(x){
+  sheet('Item fixo',fld('Nome',inp('nome',x.nome,'required maxlength="60"'))+fld('Quantidade de sempre',inp('qtd',x.qtd||'','maxlength="12" placeholder="Ex.: 2, 5kg, 1dz"'))+fld('Categoria',`<select name="cat">${CAT_C.map(c=>`<option${c===x.cat?' selected':''}>${esc(c)}</option>`).join('')}</select>`),
+    f=>{const nome=f.nome.trim();if(!nome)return false;return put('fixos',x.id,{...strip(x),nome,qtd:f.qtd.trim(),cat:f.cat})},()=>apagar('fixos',x,'Item fixo'));
+}
+async function addFixos(lista){
+  const tem=new Set(S.fixos.map(x=>chave(x.nome)));let n=0;
+  for(const[nome,qtd,cat]of lista){const k=chave(nome);if(!k||tem.has(k))continue;tem.add(k);await put('fixos',newId(),{nome,qtd:qtd||'',cat:CAT_C.includes(cat)?cat:'Outros',falta:false,criado:Date.now()});n++}
+  return n;
+}
+async function enviarFixos(){
+  const nl=naListaSet(),marc=S.fixos.filter(x=>x.falta&&!nl.has(chave(x.nome)));if(!marc.length)return;
+  for(const x of marc){const h=hist[chave(x.nome)];await addCompra(x.nome,x.qtd||'',CAT_C.includes(x.cat)?x.cat:'Outros',h?h.preco||0:0)}
+  for(const x of marc)await put('fixos',x.id,{...strip(x),falta:false});
+  toast(marc.length+(marc.length===1?' item foi':' itens foram')+' para a lista de compras');
 }
 function rGastos(){
   $('#gMesL').textContent=cap(nomeMes(gMes));
@@ -613,8 +659,8 @@ function rAgenda(){
    (S.datas.length?`<h3>Todas as datas</h3><div class="list">${[...S.datas].sort((a,b)=>String(a.data).localeCompare(b.data)).map(x=>evRow({t:'data',k:'data',txt:x.titulo,sub:[x.anual?'Todo ano':'',x.obs||''].filter(Boolean).join(' · ')||'Data importante',id:x.id,d:x.data})).join('')}</div>`:'');
 }
 function rCasa(){
-  $$('.subtab').forEach(b=>b.setAttribute('aria-selected',b.dataset.sub===sub?'true':'false'));
-  $$('.subview').forEach(v=>v.hidden=v.id!=='s-'+sub);
+  $$('#v-casa .subtab').forEach(b=>b.setAttribute('aria-selected',b.dataset.sub===sub?'true':'false'));
+  $$('#v-casa .subview').forEach(v=>v.hidden=v.id!=='s-'+sub);
   rTarefas();rEnxoval();rVistoria();
 }
 function rTarefas(){
@@ -657,9 +703,9 @@ function rNotas(){
 }
 function render(){
   $('#casal').textContent=`${N('a')} & ${N('b')}`;
-  $('#catCompra').innerHTML=CAT_C.map(c=>`<option>${esc(c)}</option>`).join('');$('#catCompra').value=catSel;
+  $('#catCompra').innerHTML=CAT_C.map(c=>`<option>${esc(c)}</option>`).join('');$('#catCompra').value=catSel;if(!$('#catFixo').options.length)$('#catFixo').innerHTML=CAT_C.map(c=>`<option>${esc(c)}</option>`).join('');
   const qt=$('#quemTarefa'),qv=qt.value;qt.innerHTML=['ambos','a','b','rodizio'].map(p=>`<option value="${p}">${esc(N(p))}</option>`).join('');qt.value=qv||'ambos';
-  rInicio();rCompras();rGastos();rContas();rAgenda();rCasa();rMetas();rNotas();
+  rInicio();rCompras();rFixos();rGastos();rContas();rAgenda();rCasa();rMetas();rNotas();
 }
 
 /* ---------- formulários ---------- */
@@ -915,6 +961,14 @@ document.addEventListener('click',async e=>{
   if(a==='togCompra'){const c=find('compras',id);return put('compras',id,{...strip(c),feito:!c.feito})}
   if(a==='delCompra')return apagar('compras',find('compras',id),'Item');
   if(a==='denovo'){const h=hist[b.dataset.k];if(h)return addCompra(h.nome,'',CAT_C.includes(h.cat)?h.cat:'Outros',h.preco||0)}
+  if(a==='csub'){location.hash=b.dataset.sub==='lista'?'compras':'fixos';return}
+  if(a==='togFixo'){const x=find('fixos',id);return put('fixos',id,{...strip(x),falta:!x.falta})}
+  if(a==='editFixo')return formFixo(find('fixos',id));
+  if(a==='delFixo')return apagar('fixos',find('fixos',id),'Item fixo');
+  if(a==='fixoEnviar')return enviarFixos();
+  if(a==='fixoTodos'){const nl=naListaSet(),livres=S.fixos.filter(x=>!nl.has(chave(x.nome))),v=!livres.some(x=>x.falta);for(const x of livres)if(!!x.falta!==v)await put('fixos',x.id,{...strip(x),falta:v});return}
+  if(a==='fixoBase'){const n=await addFixos(BASICOS);return toast(n+' itens na lista fixa. Edite ou apague o que não usam.')}
+  if(a==='fixoAtual'){const n=await addFixos(S.compras.map(c=>[c.nome,c.qtd,c.cat]));return toast(n+' itens copiados para a lista fixa.')}
   if(a==='limparCompras')return apagarVarios('compras',S.compras.filter(c=>c.feito),'Comprados removidos da lista');
   if(a==='togTarefa'){const t=find('tarefas',id),f=feita(t),h=[...(t.hist||[])];
     if(f){const ult=h[h.length-1];if(ult&&ult.data===t.feitoEm)h.pop();return put('tarefas',id,{...strip(t),feitoEm:'',feitoPor:'',hist:h,vez:t.vezAnt||t.vez||''})}
@@ -957,6 +1011,11 @@ $('#qaCompra').addEventListener('submit',async e=>{e.preventDefault();const f=e.
   await addCompra(h?h.nome:sp.nome,qtd,catSel,h?h.preco:0)});
 $('#qaCompra [name=nome]').addEventListener('input',e=>{const h=hist[chave(separar(e.target.value).nome)];if(h&&CAT_C.includes(h.cat)){catSel=h.cat;$('#catCompra').value=h.cat}});
 $('#catCompra').addEventListener('change',e=>{catSel=e.target.value});
+$('#qaFixo').addEventListener('submit',async e=>{e.preventDefault();const f=e.target;const sp=separar(f.nome.value);if(!sp.nome)return;
+  const h=hist[chave(sp.nome)],nome=h?h.nome:sp.nome,qtd=f.qtd.value.trim()||sp.qtd,cat=f.cat.value;
+  f.nome.value='';f.qtd.value='';f.nome.focus();
+  if(!await addFixos([[nome,qtd,cat]]))toast(nome+' já está na lista fixa.')});
+$('#qaFixo [name=nome]').addEventListener('input',e=>{const h=hist[chave(separar(e.target.value).nome)];if(h&&CAT_C.includes(h.cat))$('#catFixo').value=h.cat});
 $('#qaTarefa').addEventListener('submit',async e=>{e.preventDefault();const f=e.target;const titulo=f.titulo.value.trim();if(!titulo)return;
   const d={titulo,quem:f.quem.value,freq:f.freq.value,feitoEm:'',hist:[],criado:Date.now(),...(f.quem.value==='rodizio'?{vez:eu||'a'}:{})};f.titulo.value='';
   await put('tarefas',newId(),d)});
@@ -965,6 +1024,7 @@ $('#busca').addEventListener('input',rNotas);
 const TABS=['inicio','compras','gastos','contas','agenda','casa','metas','notas'],SUBS={casa:'tarefas',tarefas:'tarefas',mudanca:'mudanca',vistoria:'vistoria'};
 function rota(){const h=location.hash.slice(1);let t=TABS.includes(h)?h:'inicio';
   if(SUBS[h]){t='casa';sub=SUBS[h];rCasa()}
+  if(h==='compras'||h==='fixos'){t='compras';csub=h==='fixos'?'fixos':'lista';rFixos()}
   $$('.view').forEach(v=>v.hidden=v.id!=='v-'+t);
   $$('nav a').forEach(a=>a.setAttribute('aria-current',a.getAttribute('href')==='#'+t?'page':'false'));window.scrollTo(0,0)}
 addEventListener('hashchange',rota);
