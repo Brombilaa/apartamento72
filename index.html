@@ -199,6 +199,8 @@ input:focus,select:focus,textarea:focus{box-shadow:var(--ring)}
 #toast{background:light-dark(#17261d,#efe6d2);color:light-dark(#f6f0e0,#14201a);box-shadow:0 12px 32px -6px rgba(0,0,0,.4)}
 #toast button{color:light-dark(#e0b45a,#1f4a36)}
 .banner{box-shadow:var(--sh1)}
+/* nav com 8 abas cabe em 390px sem rolar */
+@media(max-width:899px){body nav{padding-left:2px;padding-right:2px}body nav a{flex:1 1 0;min-width:0;padding:7px 0;font-size:10.5px;letter-spacing:-.01em}body nav a svg{width:22px;height:22px}}
 /* hover só onde existe mouse */
 @media(hover:hover) and (pointer:fine){
 .ico:hover{background:rgba(255,255,255,.24)}
