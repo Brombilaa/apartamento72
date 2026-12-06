@@ -557,7 +557,7 @@ function rInicio(){
   const s=saldoTxt(),m=mesAtual();
   const pend=S.contas.map(c=>({c,s:statusConta(c)})).filter(x=>!x.s.pg).sort((a,b)=>a.s.ord-b.s.ord);
   const tot=totalMes(m);
-  const nC=S.compras.filter(c=>!c.feito).length,nT=S.tarefas.filter(t=>!feita(t)).length;
+  const nl0=naListaSet(),nF=S.fixos.filter(x=>x.falta&&!nl0.has(chave(x.nome))).length,nC=S.compras.filter(c=>!c.feito).length+nF,nT=S.tarefas.filter(t=>!feita(t)).length;
   const meta=[...S.metas].sort((a,b)=>(a.criado||0)-(b.criado||0))[0];
   const tetoTot=Object.values(orc).reduce((a,v)=>a+(+v||0),0);
   const urg=pend.filter(x=>x.s.ord<=0);
@@ -570,7 +570,7 @@ function rInicio(){
    `<div class="card hero"><div class="lbl">Saldo entre vocês</div><div class="big">${s.v?brl(s.v):'Tudo certo'}</div><div>${esc(s.t)}</div>${s.v?'<div class="acts"><button class="btn sm" data-act="acertar">Acertar contas</button></div>':''}</div>`+
    `<div class="stats">
      <button class="card stat" data-go="gastos"><div class="mute" style="margin:0">Gastos em ${esc(nomeMes(m).split(' ')[0])}</div><div class="n">${brl(tot)}</div>${tetoTot?`<div class="bar sm"><i class="${tot>tetoTot?'over':''}" style="width:${Math.min(100,tot/tetoTot*100)}%"></i></div><div class="mute" style="margin:0">${tot>tetoTot?'Passou '+brl(tot-tetoTot)+' do orçamento':'Sobram '+brl(tetoTot-tot)+' do orçamento'}</div>`:''}</button>
-     <button class="card stat" data-go="compras"><div class="mute" style="margin:0">Itens para comprar</div><div class="n">${nC}</div></button>
+     <button class="card stat" data-go="compras"><div class="mute" style="margin:0">Itens para comprar</div><div class="n">${nC}</div>${nF?`<div class="mute" style="margin:0">${nF} da lista fixa</div>`:''}</button>
      <button class="card stat" data-go="casa"><div class="mute" style="margin:0">Tarefas pendentes</div><div class="n">${nT}</div></button>
    </div>`+
    `<h3>Contas a pagar em ${esc(nomeMes(m))}</h3>`+
