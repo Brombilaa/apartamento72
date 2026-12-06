@@ -16,6 +16,27 @@
   });
   window.AP72_SB = sb;
 
+  /* Quem é quem: vem do login (tabela membros.pessoa). Guardado para o app já abrir certo. */
+  var pessoa = null;
+  try {
+    if (localStorage.getItem('ap72-auth')) {
+      pessoa = localStorage.getItem('ap72-pessoa');
+      if (pessoa === 'a' || pessoa === 'b') localStorage.setItem('ap72-eu', pessoa); else pessoa = null;
+    }
+  } catch (e) {}
+  function aplicaPessoa(p) {
+    if (p !== 'a' && p !== 'b') return;
+    var mudou = p !== pessoa;
+    pessoa = p;
+    try { localStorage.setItem('ap72-pessoa', p); localStorage.setItem('ap72-eu', p); } catch (e) {}
+    if (!mudou) return;
+    // o app já leu o valor antigo: escolhe pela própria tela dele, quando o botão aparecer
+    var n = 0, t = setInterval(function () {
+      var b = document.querySelector('[data-act="sou"][data-p="' + p + '"]');
+      if (b) { clearInterval(t); b.click(); } else if (++n > 40) clearInterval(t);
+    }, 250);
+  }
+
   /* ---------- cache local + ouvintes ---------- */
   var cache = {};          // col -> { id -> data }
   var ouvintes = [];       // { col, id?, q?, cb, err }
@@ -200,6 +221,7 @@
   });
   var userNs = Object.freeze({
     id: function () { return Promise.resolve(user && user.id); },
+    pessoa: function () { return Promise.resolve(pessoa); },
     email: function () { return Promise.resolve(user && user.email); },
     name: function () { return Promise.resolve(user && (user.user_metadata && user.user_metadata.name || user.email)); }
   });
@@ -254,7 +276,7 @@
       estilo();
       var b = document.createElement('button'); b.id = 'ap72-sair'; b.type = 'button';
       b.textContent = 'Sair da conta' + (user && user.email ? ' (' + user.email + ')' : '');
-      b.addEventListener('click', function () { sb.auth.signOut().then(function () { location.reload(); }); });
+      b.addEventListener('click', function () { sb.auth.signOut().then(function () { try { localStorage.removeItem('ap72-pessoa'); localStorage.removeItem('ap72-eu'); } catch (e) {} location.reload(); }); });
       var alvo = document.querySelector('main') || document.body; alvo.appendChild(b);
     });
   }
@@ -273,6 +295,7 @@
           });
         }
         botaoSair();
+        sb.rpc('minha_pessoa').then(function (r) { if (!r.error) aplicaPessoa(r.data); });
         return carregaTudo().then(function () { tempoReal(); return db; });
       });
     });

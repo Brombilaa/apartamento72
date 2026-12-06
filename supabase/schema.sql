@@ -67,3 +67,10 @@ insert into public.membros (email) values
   (lower('EMAIL_DO_LEO@exemplo.com')),
   (lower('EMAIL_DA_VITORIA@exemplo.com'))
 on conflict do nothing;
+
+-- Quem é quem no app: 'a' = primeira pessoa (Léo), 'b' = segunda (Vitória).
+alter table public.membros add column if not exists pessoa text check (pessoa in ('a','b'));
+create or replace function public.minha_pessoa()
+returns text language sql stable security definer set search_path = ''
+as $$ select pessoa from public.membros where email = lower(auth.jwt() ->> 'email'); $$;
+-- Ex.: insert into public.membros (email, pessoa) values ('email@exemplo.com','a') on conflict (email) do update set pessoa = excluded.pessoa;
