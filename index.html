@@ -966,7 +966,7 @@ function saldoDetalhe(){
     lin(`${esc(N(dev))} pagou a parte de ${esc(N(cred))}`,porDev,'sd-menos')+
     lin(`Acertos que ${esc(N(dev))} já fez`,acertos,'sd-menos')+
     `<div class="sd-l sd-tot"><span>${esc(N(dev))} deve em ${esc(nomeMes(mesAtual()).split(' ')[0])}</span><b>${brl(s.v)}</b></div>${futTxt}</div>`+
-    `<h3 style="margin:18px 0 6px">De onde vem</h3><p class="mute" style="margin:0 0 8px"><b class="sd-mais">+</b> aumenta o que ${esc(N(dev))} deve · <b class="sd-menos">−</b> diminui. Toque num item para ver ou corrigir.</p>`+
+    `<h3 style="margin:18px 0 6px">De onde vem</h3><p class="mute" style="margin:0 0 8px">Toque num item para ver ou corrigir.</p>`+
     `<div class="list">${vis.slice().reverse().map(row).join('')}</div>`+
     `<div class="acts" style="margin-top:14px"><button type="button" class="btn" data-act="acertar">Acertar contas</button></div>`);
   $('#shF [data-act=fechar]').textContent='Fechar';
