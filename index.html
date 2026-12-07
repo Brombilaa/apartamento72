@@ -361,6 +361,7 @@ input:hover:not(:focus),select:hover:not(:focus),textarea:hover:not(:focus){bord
 
   <section class="view" id="v-contas" hidden>
     <div class="top"><h2>Contas fixas</h2><button class="btn sm ghost" data-act="ics">Avisos no celular</button><button class="btn" data-act="novaConta">Nova conta</button></div>
+    <div id="prevBox"></div>
     <div class="subtabs" role="tablist" aria-label="Tipos de conta fixa">
       <button class="subtab" role="tab" data-act="ksub" data-sub="casa">Da casa</button>
       <button class="subtab" role="tab" data-act="ksub" data-sub="casal">Do casal</button>
@@ -446,7 +447,7 @@ const COLS=['compras','gastos','contas','tarefas','metas','notas','datas','enxov
 const S={};COLS.forEach(c=>S[c]=[]);
 let cfg={a:'Léo',b:'Vitória',pa:50},orc={},hist={};
 let fxAberto=false;try{fxAberto=localStorage.getItem('ap72-fx')==='1'}catch(e){}
-let db=null,dl=null,eu=null,gMes=mesAtual(),aMes=mesAtual(),aDia=hoje(),sub='tarefas',csub='lista',ksub='casa',prevN=3,sheetSave=null,sheetDelete=null,undoFn=null,toastTimer=0,catSel='Mercado',ultimoBackup=null;
+let db=null,dl=null,eu=null,gMes=mesAtual(),aMes=mesAtual(),aDia=hoje(),sub='tarefas',csub='lista',ksub='casa',prevN=3,prevQ='total',sheetSave=null,sheetDelete=null,undoFn=null,toastTimer=0,catSel='Mercado',ultimoBackup=null;
 try{eu=localStorage.getItem('ap72-eu')}catch(e){}
 const N=p=>p==='a'?cfg.a:p==='b'?cfg.b:p==='rodizio'?'Revezando':'Os dois';
 const pa=()=>Math.min(100,Math.max(0,+cfg.pa||0))/100;
@@ -665,6 +666,7 @@ function rContas(){
   const resumo=l=>{const tot=l.reduce((a,c)=>a+(+c.valor||0),0),pg=l.reduce((a,c)=>{const p=c.pagos&&c.pagos[m];return a+(p?+p.valor||0:0)},0);
     return`<div class="card" style="margin-bottom:12px"><div class="mv"><span>Previsto por mês: <b>${brl(tot)}</b></span><span>Pago em ${mn}: <b>${brl(pg)}</b></span></div><div class="bar"><i style="width:${tot?Math.min(100,pg/tot*100):0}%"></i></div></div>`};
   $$('#v-contas .subtab').forEach(b=>b.setAttribute('aria-selected',b.dataset.sub===ksub?'true':'false'));
+  $('#prevBox').innerHTML=telaPrev();
   let h='';
   if(ksub==='credito'){$('#cBox').innerHTML=telaCredito();return}
   if(ksub==='casa'){const casa=S.contas.filter(c=>!donoC(c)).sort(ord);
@@ -688,16 +690,26 @@ function parcelamentos(){const g={};for(const x of S.gastos)if(x.grupo&&x.nParce
       resta:fut.reduce((a,x)=>a+(+x.valor||0),0),ult:String(l[l.length-1].data||'').slice(0,7)}})
    .filter(x=>x.fut.length).sort((a,b)=>String(a.prox.data).localeCompare(b.prox.data));
 }
-function telaCredito(){
+/* previsão: contas fixas + parcelas de cada mês, filtrada por total / casa / pessoa */
+const PREVQ=()=>[['total','Total'],['casa','Casa'],['a',N('a')],['b',N('b')]];
+function noFiltroConta(c){return prevQ==='total'||(prevQ==='casa'?!donoC(c):donoC(c)===prevQ)}
+function noFiltroParc(x){const pess=x.div==='pessoal';return prevQ==='total'||(prevQ==='casa'?!pess:pess&&x.por===prevQ)}
+function telaPrev(){
   const m=mesAtual(),meses=Array.from({length:prevN},(_,i)=>addMes(m,i));
-  const fixas=S.contas.reduce((a,c)=>a+(+c.valor||0),0);
-  const parcMes=k=>S.gastos.filter(x=>x.grupo&&x.nParcelas>1&&String(x.data||'').startsWith(k)).reduce((a,x)=>a+(+x.valor||0),0);
+  const fixas=S.contas.filter(noFiltroConta).reduce((a,c)=>a+(+c.valor||0),0);
+  const parcMes=k=>S.gastos.filter(x=>x.grupo&&x.nParcelas>1&&noFiltroParc(x)&&String(x.data||'').startsWith(k)).reduce((a,x)=>a+(+x.valor||0),0);
   const rows=meses.map(k=>({k,f:fixas,p:parcMes(k)})),mx=Math.max(1,...rows.map(r=>r.f+r.p)),tot=rows.reduce((a,r)=>a+r.f+r.p,0);
-  const pl=parcelamentos();
-  return`<div class="card" style="margin-bottom:12px"><b style="display:block;margin-bottom:8px">Previsão de gastos fixos</b><div class="seg" style="margin-bottom:12px">${[3,6].map(n=>`<label data-act="prevN" data-n="${n}"><input type="radio" name="prevN" value="${n}"${n===prevN?' checked':''}><span>${n} meses</span></label>`).join('')}</div>`+
+  const q=PREVQ().find(x=>x[0]===prevQ)[1];
+  const expl=prevQ==='total'?'Todas as contas fixas (da casa e do casal) mais todas as parcelas de cada mês.':prevQ==='casa'?'Contas da casa mais as parcelas divididas entre vocês.':`Contas fixas de ${esc(q)} mais as parcelas pessoais pagas por ${esc(q)}.`;
+  return`<div class="card" style="margin-bottom:14px"><b style="display:block;margin-bottom:8px">Previsão de gastos fixos</b>`+
+    `<div class="seg" style="margin-bottom:8px">${PREVQ().map(([k,l])=>`<label data-act="prevQ" data-q="${k}"><input type="radio" name="prevQ" value="${k}"${k===prevQ?' checked':''}><span>${esc(l)}</span></label>`).join('')}</div>`+
+    `<div class="seg" style="margin-bottom:12px">${[3,6].map(n=>`<label data-act="prevN" data-n="${n}"><input type="radio" name="prevN" value="${n}"${n===prevN?' checked':''}><span>${n} meses</span></label>`).join('')}</div>`+
     `<div class="hist">${rows.map(r=>`<div class="r"><span>${esc(mesCurto(r.k))}/${r.k.slice(2,4)}</span><div class="bar"><i style="width:${(r.f+r.p)/mx*100}%"></i></div><span class="val">${brl(r.f+r.p)}</span></div>`).join('')}</div>`+
-    `<p class="mute" style="margin:8px 0 0">Total em ${prevN} meses: <b>${brl(tot)}</b>. Soma todas as contas fixas (da casa e do casal, ${brl(fixas)} por mês) com as parcelas de cada mês.</p></div>`+
-    `<div class="top" style="margin:16px 0 8px"><h3 style="margin:0;flex:1">Parcelamentos em andamento</h3><button class="btn sm" data-act="novoParc">Novo parcelamento</button></div>`+
+    `<p class="mute" style="margin:8px 0 0">${esc(q)} em ${prevN} meses: <b>${brl(tot)}</b>. ${expl} Contas fixas: ${brl(fixas)} por mês.</p></div>`;
+}
+function telaCredito(){
+  const pl=parcelamentos();
+  return `<div class="top" style="margin:16px 0 8px"><h3 style="margin:0;flex:1">Parcelamentos em andamento</h3><button class="btn sm" data-act="novoParc">Novo parcelamento</button></div>`+
     (pl.length?`<div class="list">${pl.map(x=>{const pagas=x.n-x.fut.length;return`<div class="item"><button class="main" data-act="editGasto" data-id="${esc(x.prox.id)}"><b>${esc(x.desc)}</b><small>${pagas} de ${x.n} parcelas pagas · termina em ${esc(mesCurto(x.ult))}/${x.ult.slice(2,4)} · ${esc(N(x.por))}${x.forma?' · '+esc(x.forma):''} · ${esc(DIV[x.div]||'')}</small><small>Falta: ${brl(x.resta)}</small></button><div class="end"><span class="val">${brl(x.prox.valor)}</span><span class="pill">por mês</span></div></div>`}).join('')}</div><p class="mute">Os parcelamentos são gastos lançados em 2x ou mais. Cada parcela cai no seu mês em Gastos. Toque para editar ou apagar todas as parcelas.</p>`
      :'<div class="card empty">Nenhum parcelamento em andamento. Use “Novo parcelamento” para lançar compras no crédito em várias vezes, como a geladeira em 10x.</div>');
 }
@@ -1009,6 +1021,7 @@ document.addEventListener('click',async e=>{
   if(a==='acertar')return formAcerto();
   if(a==='ksub'){ksub=b.dataset.sub;return rContas()}
   if(a==='prevN'){prevN=+b.dataset.n||3;return rContas()}
+  if(a==='prevQ'){prevQ=b.dataset.q||'total';return rContas()}
   if(a==='novoParc')return formGasto(null,2);
   if(a==='novaConta')return ksub==='credito'?formGasto(null,2):formConta(null,b.dataset.dono||(ksub==='casal'?eu:''));
   if(a==='editConta')return formConta(find('contas',id));
