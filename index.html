@@ -668,10 +668,10 @@ function rContas(){
   $('#prevBox').innerHTML=telaPrev();
   let h='';
   if(ksub==='casa'){const casa=S.contas.filter(c=>!donoC(c)).sort(ord);
-    h=casa.length?resumo(casa)+listaExp('casa',casa,contaRow)+`<p class="mute">Ao pagar uma conta da casa, ela entra nos gastos do mês e no saldo entre vocês. Toque no nome para ver o histórico mês a mês.</p>`
+    h=casa.length?resumo(casa)+listaExp('casa',casa,contaRow)
       :'<div class="card empty">Nenhuma conta da casa ainda. Comece pelo aluguel, condomínio, luz, água, gás e internet.</div>';
   }else{
-    h='<p class="mute" style="margin-top:0">As contas fixas e os parcelados de cada um. Os dois veem tudo, mas só o dono de cada conta fixa pode mexer nela.</p>';
+    h='';
     const pls=parcelamentos();
     for(const p of (eu==='b'?['b','a']:['a','b'])){const l=S.contas.filter(c=>donoC(c)===p).sort(ord),minha=p===eu,pl=pls.filter(x=>x.por===p);
       const pm=pl.reduce((a,x)=>a+(String(x.prox.data||'').startsWith(m)?+x.prox.valor||0:0),0);
@@ -703,12 +703,12 @@ function telaPrev(){
   const parcMes=k=>S.gastos.filter(x=>x.grupo&&x.nParcelas>1&&noFiltroParc(x)&&String(x.data||'').startsWith(k)).reduce((a,x)=>a+(+x.valor||0),0);
   const rows=meses.map(k=>({k,f:fixas,p:parcMes(k)})),mx=Math.max(1,...rows.map(r=>r.f+r.p)),tot=rows.reduce((a,r)=>a+r.f+r.p,0);
   const q=PREVQ().find(x=>x[0]===prevQ)[1];
-  const expl=prevQ==='total'?'Todas as contas fixas (da casa e do casal) mais todas as parcelas de cada mês.':prevQ==='casa'?'Contas da casa mais as parcelas divididas entre vocês.':`Contas fixas de ${esc(q)} mais as parcelas pessoais pagas por ${esc(q)}.`;
+  const _expl=prevQ==='total'?'Todas as contas fixas (da casa e do casal) mais todas as parcelas de cada mês.':prevQ==='casa'?'Contas da casa mais as parcelas divididas entre vocês.':`Contas fixas de ${esc(q)} mais as parcelas pessoais pagas por ${esc(q)}.`;
   return`<div class="card" style="margin-bottom:14px"><b style="display:block;margin-bottom:8px">Previsão de gastos fixos</b>`+
     `<div class="seg" style="margin-bottom:8px">${PREVQ().map(([k,l])=>`<label data-act="prevQ" data-q="${k}"><input type="radio" name="prevQ" value="${k}"${k===prevQ?' checked':''}><span>${esc(l)}</span></label>`).join('')}</div>`+
     `<div class="seg" style="margin-bottom:12px">${[3,6].map(n=>`<label data-act="prevN" data-n="${n}"><input type="radio" name="prevN" value="${n}"${n===prevN?' checked':''}><span>${n} meses</span></label>`).join('')}</div>`+
     `<div class="hist">${rows.map(r=>`<div class="r"><span>${esc(mesCurto(r.k))}/${r.k.slice(2,4)}</span><div class="bar"><i style="width:${(r.f+r.p)/mx*100}%"></i></div><span class="val">${brl(r.f+r.p)}</span></div>`).join('')}</div>`+
-    `<p class="mute" style="margin:8px 0 0">${esc(q)} em ${prevN} meses: <b>${brl(tot)}</b>. ${expl} Contas fixas: ${brl(fixas)} por mês.</p></div>`;
+    `<p class="mute" style="margin:8px 0 0">${esc(q)} em ${prevN} meses: <b>${brl(tot)}</b></p></div>`;
 }
 /* listas com 'ver todas / recolher' */
 const LIM_LISTA=3;
