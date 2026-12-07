@@ -361,6 +361,10 @@ input:hover:not(:focus),select:hover:not(:focus),textarea:hover:not(:focus){bord
 
   <section class="view" id="v-contas" hidden>
     <div class="top"><h2>Contas fixas</h2><button class="btn sm ghost" data-act="ics">Avisos no celular</button><button class="btn" data-act="novaConta">Nova conta</button></div>
+    <div class="subtabs" role="tablist" aria-label="Tipos de conta fixa">
+      <button class="subtab" role="tab" data-act="ksub" data-sub="casa">Contas da casa</button>
+      <button class="subtab" role="tab" data-act="ksub" data-sub="casal">Contas do casal</button>
+    </div>
     <div id="cBox"></div>
   </section>
 
@@ -441,7 +445,7 @@ const COLS=['compras','gastos','contas','tarefas','metas','notas','datas','enxov
 const S={};COLS.forEach(c=>S[c]=[]);
 let cfg={a:'Léo',b:'Vitória',pa:50},orc={},hist={};
 let fxAberto=false;try{fxAberto=localStorage.getItem('ap72-fx')==='1'}catch(e){}
-let db=null,dl=null,eu=null,gMes=mesAtual(),aMes=mesAtual(),aDia=hoje(),sub='tarefas',csub='lista',sheetSave=null,sheetDelete=null,undoFn=null,toastTimer=0,catSel='Mercado',ultimoBackup=null;
+let db=null,dl=null,eu=null,gMes=mesAtual(),aMes=mesAtual(),aDia=hoje(),sub='tarefas',csub='lista',ksub='casa',sheetSave=null,sheetDelete=null,undoFn=null,toastTimer=0,catSel='Mercado',ultimoBackup=null;
 try{eu=localStorage.getItem('ap72-eu')}catch(e){}
 const N=p=>p==='a'?cfg.a:p==='b'?cfg.b:p==='rodizio'?'Revezando':'Os dois';
 const pa=()=>Math.min(100,Math.max(0,+cfg.pa||0))/100;
@@ -656,15 +660,18 @@ function rContas(){
   const m=mesAtual(),mn=esc(nomeMes(m).split(' ')[0]),ord=(a,b)=>(+a.dia||0)-(+b.dia||0);
   const resumo=l=>{const tot=l.reduce((a,c)=>a+(+c.valor||0),0),pg=l.reduce((a,c)=>{const p=c.pagos&&c.pagos[m];return a+(p?+p.valor||0:0)},0);
     return`<div class="card" style="margin-bottom:12px"><div class="mv"><span>Previsto por mês: <b>${brl(tot)}</b></span><span>Pago em ${mn}: <b>${brl(pg)}</b></span></div><div class="bar"><i style="width:${tot?Math.min(100,pg/tot*100):0}%"></i></div></div>`};
-  const casa=S.contas.filter(c=>!donoC(c)).sort(ord);
-  const pessoas=eu==='b'?['b','a']:['a','b'];
-  let h='<h3 style="margin-top:0">Contas da casa</h3>'+(casa.length?resumo(casa)+`<div class="list">${casa.map(contaRow).join('')}</div><p class="mute">Ao pagar uma conta da casa, ela entra nos gastos do mês e no saldo entre vocês. Toque no nome para ver o histórico mês a mês.</p>`
-    :'<div class="card empty">Nenhuma conta da casa ainda. Comece pelo aluguel, condomínio, luz, água, gás e internet.</div>');
-  h+='<h3>Contas do casal</h3><p class="mute" style="margin-top:0">As contas fixas pessoais de cada um. Os dois veem tudo, mas só o dono de cada conta pode adicionar, editar, pagar ou apagar.</p>';
-  for(const p of pessoas){const l=S.contas.filter(c=>donoC(c)===p).sort(ord),minha=p===eu;
-    h+=`<div class="top" style="margin:16px 0 8px"><h3 style="margin:0;flex:1">${minha?'Minhas':'De '+esc(N(p))}</h3>${minha?`<button class="btn sm" data-act="novaConta" data-dono="${p}">Nova conta minha</button>`:''}</div>`+
-     (l.length?resumo(l)+`<div class="list">${l.map(contaRow).join('')}</div>`
-      :`<div class="card empty">${minha?'Você ainda não tem contas fixas pessoais. Ex.: celular, academia, streaming, faculdade.':esc(N(p))+' ainda não cadastrou contas fixas pessoais.'}</div>`);}
+  $$('#v-contas .subtab').forEach(b=>b.setAttribute('aria-selected',b.dataset.sub===ksub?'true':'false'));
+  let h='';
+  if(ksub==='casa'){const casa=S.contas.filter(c=>!donoC(c)).sort(ord);
+    h=casa.length?resumo(casa)+`<div class="list">${casa.map(contaRow).join('')}</div><p class="mute">Ao pagar uma conta da casa, ela entra nos gastos do mês e no saldo entre vocês. Toque no nome para ver o histórico mês a mês.</p>`
+      :'<div class="card empty">Nenhuma conta da casa ainda. Comece pelo aluguel, condomínio, luz, água, gás e internet.</div>';
+  }else{
+    h='<p class="mute" style="margin-top:0">As contas fixas pessoais de cada um. Os dois veem tudo, mas só o dono de cada conta pode adicionar, editar, pagar ou apagar.</p>';
+    for(const p of (eu==='b'?['b','a']:['a','b'])){const l=S.contas.filter(c=>donoC(c)===p).sort(ord),minha=p===eu;
+      h+=`<h3>${esc(N(p))}${minha?' <small class="mute">(você)</small>':''}</h3>`+
+       (l.length?resumo(l)+`<div class="list">${l.map(contaRow).join('')}</div>`
+        :`<div class="card empty">${minha?'Você ainda não tem contas fixas pessoais. Ex.: celular, academia, streaming, faculdade.':esc(N(p))+' ainda não cadastrou contas fixas pessoais.'}</div>`);}
+  }
   $('#cBox').innerHTML=h;
 }
 function rAgenda(){
@@ -973,7 +980,8 @@ document.addEventListener('click',async e=>{
   if(a==='irMes'){gMes=b.dataset.m;return rGastos()}
   if(a==='orcamento')return formOrcamento();
   if(a==='acertar')return formAcerto();
-  if(a==='novaConta')return formConta(null,b.dataset.dono||'');
+  if(a==='ksub'){ksub=b.dataset.sub;return rContas()}
+  if(a==='novaConta')return formConta(null,b.dataset.dono||(ksub==='casal'?eu:''));
   if(a==='editConta')return formConta(find('contas',id));
   if(a==='pagar')return formPagar(find('contas',id));
   if(a==='despagar')return despagar(find('contas',id));
