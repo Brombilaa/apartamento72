@@ -170,7 +170,6 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--blue)}
 .panel textarea[readonly]{font-size:14px}
 </style>
 <style id="visual">
-.f input:disabled{opacity:.55;cursor:not-allowed;border-style:dashed}
 /* VISUAL v2: front end refeito. Verde escuro, preto e bege. Claro/escuro automático (data-tema força).
    Escalas: espaço 4/8/12/16/24/32, raio 14/22, 3 níveis de sombra. Largura fluida de 320px a telas grandes. */
 :root[data-tema=light]{color-scheme:light}:root[data-tema=dark]{color-scheme:dark}
@@ -1012,7 +1011,7 @@ async function descomprar(x){
 }
 function formAjustes(){
   sheet('Ajustes',
-    (logado()?`<div class="row2">${fld('Seu nome',inp(eu,cfg[eu],'required maxlength="20"'))}${fld('Nome de '+esc(N(outro(eu))),inp('_o',cfg[outro(eu)],'disabled'))}</div><p class="mute" style="margin-top:-4px">Cada um muda só o próprio nome, entrando com a própria conta.</p>`
+    (logado()?fld('Editar nome',inp(eu,cfg[eu],'required maxlength="20"'))
       :`<div class="row2">${fld('Nome 1',inp('a',cfg.a,'required maxlength="20"'))}${fld('Nome 2',inp('b',cfg.b,'required maxlength="20"'))}</div>`)+
     fld(`Parte de ${esc(N('a'))} nos gastos divididos (%)`,inp('pa',Math.round(pa()*100),'type="number" min="0" max="100" required'))+
     (logado()?'':fld('Quem usa este aparelho',quem('eu',eu)))+
