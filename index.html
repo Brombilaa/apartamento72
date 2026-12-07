@@ -376,6 +376,14 @@ body #ap72-login button{background:var(--blue);color:var(--on);min-height:48px;b
 body #ap72-login button:active{transform:scale(.97)}
 body #ap72-login .er{color:var(--bad);font-weight:600;font-size:14px}
 body #ap72-sair{color:var(--mute)}
+
+/* detalhe do saldo */
+.sd-hero{cursor:pointer}.sd-hero:focus-visible{outline:3px solid var(--sun);outline-offset:3px}
+.hero .lbl{display:flex;align-items:center;gap:8px}.sd-ver{margin-left:auto;font-size:13px;font-weight:600;opacity:.9;background:rgba(255,255,255,.12);padding:4px 10px;border-radius:99px;white-space:nowrap}
+.sd-res .big{font-size:clamp(30px,8vw,40px);font-weight:800;letter-spacing:-.02em;line-height:1.05;font-variant-numeric:tabular-nums}
+.sd-l{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
+.sd-l b{white-space:nowrap}.sd-tot{font-weight:800;font-size:17px}
+.sd-mais{color:var(--bad)}.sd-menos{color:var(--ok)}
 </style>
 </head>
 <body>
@@ -590,8 +598,10 @@ function sheet(title,body,onSave,onDelete,delLabel){
 const fechar=()=>{$('#sheet').hidden=true;sheetSave=sheetDelete=null};
 
 /* ---------- regras ---------- */
-function saldo(){let n=0;const p=pa();for(const g of S.gastos){const v=+g.valor||0;
-  if(g.div==='meio')n+=g.por==='a'?v*(1-p):-v*p;else if(g.div==='outro')n+=g.por==='a'?v:-v}
+/* efeito de um gasto no saldo: positivo = Vitória (b) passa a dever mais para Léo (a) */
+function efeitoSaldo(g){const v=+g.valor||0,p=pa();
+  if(g.div==='meio')return g.por==='a'?v*(1-p):-v*p;if(g.div==='outro')return g.por==='a'?v:-v;return 0}
+function saldo(){let n=0;for(const g of S.gastos)n+=efeitoSaldo(g);
   return Math.round(n*100)/100}
 function saldoTxt(){const n=saldo();if(Math.abs(n)<0.01)return{t:'Vocês estão quites',v:0};
   return n>0?{t:`${N('b')} deve para ${N('a')}`,v:n,dev:'b'}:{t:`${N('a')} deve para ${N('b')}`,v:-n,dev:'a'}}
@@ -655,7 +665,7 @@ function rInicio(){
   $('#inicioBox').innerHTML=
    (!eu?`<div class="card" style="margin-bottom:12px"><b>Quem está usando este aparelho?</b><p class="mute">Assim o app já sugere quem pagou, quem fez e registra quem mexeu em cada item.</p><div class="acts"><button class="btn sm" data-act="sou" data-p="a">Sou ${esc(N('a'))}</button><button class="btn sm" data-act="sou" data-p="b">Sou ${esc(N('b'))}</button></div></div>`:'')+
    (urg.length?`<div class="alerta" role="alert"><b>${urg.length===1?'1 conta precisa de atenção':urg.length+' contas precisam de atenção'}:</b> ${urg.map(x=>esc(x.c.nome)+' ('+esc(x.s.t.toLowerCase())+')').join(', ')}</div>`:'')+
-   `<div class="card hero"><div class="lbl">Saldo entre vocês</div><div class="big">${s.v?brl(s.v):'Tudo certo'}</div><div>${esc(s.t)}</div>${s.v?'<div class="acts"><button class="btn sm" data-act="acertar">Acertar contas</button></div>':''}</div>`+
+   `<div class="card hero sd-hero" data-act="saldoDet" role="button" tabindex="0" aria-label="Ver de onde vem o saldo"><div class="lbl">Saldo entre vocês<span class="sd-ver">Ver detalhes ›</span></div><div class="big">${s.v?brl(s.v):'Tudo certo'}</div><div>${esc(s.t)}</div>${s.v?'<div class="acts"><button class="btn sm" data-act="acertar">Acertar contas</button></div>':''}</div>`+
    `<div class="stats">
      <button class="card stat" data-go="gastos"><div class="mute" style="margin:0">Gastos em ${esc(nomeMes(m).split(' ')[0])}</div><div class="n">${brl(tot)}</div>${tetoTot?`<div class="bar sm"><i class="${tot>tetoTot?'over':''}" style="width:${Math.min(100,tot/tetoTot*100)}%"></i></div><div class="mute" style="margin:0">${tot>tetoTot?'Passou '+brl(tot-tetoTot)+' do orçamento':'Sobram '+brl(tetoTot-tot)+' do orçamento'}</div>`:''}</button>
      <button class="card stat" data-go="compras"><div class="mute" style="margin:0">Itens para comprar</div><div class="n">${nC}</div>${nF?`<div class="mute" style="margin:0">${nF} da lista fixa</div>`:''}</button>
@@ -730,7 +740,7 @@ function rGastos(){
   const comDados=meses.filter(x=>x[1]>0),media=comDados.length?comDados.reduce((a,x)=>a+x[1],0)/comDados.length:0,mmx=Math.max(1,...meses.map(x=>x[1]));
   $('#gBox').innerHTML=`<div class="grid">
     <div class="card"><div class="mute" style="margin:0">Total do mês</div><div class="val" style="font-size:30px">${brl(tot)}</div><p class="mute">${esc(N('a'))} pagou ${brl(por.a)} · ${esc(N('b'))} pagou ${brl(por.b)}${cred?' · no crédito: '+brl(cred):''}</p>${tetoTot?`<div class="bar"><i class="${tot>tetoTot?'over':''}" style="width:${Math.min(100,tot/tetoTot*100)}%"></i></div><p class="mute" style="margin:0">Orçamento ${brl(tetoTot)} · ${tot>tetoTot?'passou '+brl(tot-tetoTot):'sobram '+brl(tetoTot-tot)}</p>`:''}</div>
-    <div class="card hero"><div class="lbl">Saldo geral entre vocês</div><div class="big" style="font-size:30px">${s.v?brl(s.v):'Quites'}</div><div>${esc(s.t)}</div>${s.v?'<div class="acts"><button class="btn sm" data-act="acertar">Acertar contas</button></div>':''}</div>
+    <div class="card hero sd-hero" data-act="saldoDet" role="button" tabindex="0" aria-label="Ver de onde vem o saldo"><div class="lbl">Saldo geral entre vocês<span class="sd-ver">Ver detalhes ›</span></div><div class="big" style="font-size:30px">${s.v?brl(s.v):'Quites'}</div><div>${esc(s.t)}</div>${s.v?'<div class="acts"><button class="btn sm" data-act="acertar">Acertar contas</button></div>':''}</div>
   </div>`+
   `<div class="top" style="margin-top:22px"><h3 style="margin:0;flex:1">Por categoria</h3><button class="btn sm ghost" data-act="orcamento">${tetoTot?'Editar orçamento':'Definir orçamento'}</button></div>`+
   (cl.length?`<div class="card cats">${cl.map(([c,v])=>{const t=+orc[c]||0;return`<div class="r"><span>${esc(c)}</span><div class="bar"><i class="${t&&v>t?'over':''}" style="width:${v/mx*100}%"></i>${t?`<b class="teto" style="left:${t/mx*100}%" title="Orçamento"></b>`:''}</div><span class="val">${brl(v)}${t?`<small> de ${brl(t)}</small>`:''}</span></div>`}).join('')}</div>`:'<div class="card empty">Nenhum gasto neste mês ainda.</div>')+
@@ -928,6 +938,32 @@ async function despagar(c){
   const g=S.gastos.find(x=>x.id===pg.gid);if(g)await del('gastos',g.id);
   const p={...c.pagos};delete p[m];await put('contas',c.id,{...strip(c),pagos:p});toast('Pagamento desfeito.');
 }
+/* detalhe do saldo: o que aconteceu desde a última vez que ficaram quites */
+function saldoDetalhe(){
+  const s=saldoTxt(),p=pa();
+  const l=S.gastos.map(g=>({g,e:efeitoSaldo(g)})).filter(x=>Math.abs(x.e)>=0.005)
+    .sort((x,y)=>String(x.g.data||'').localeCompare(String(y.g.data||''))||String(x.g.criadoEm||'').localeCompare(String(y.g.criadoEm||'')));
+  let run=0,ini=0,quite=null;l.forEach((x,i)=>{run+=x.e;if(Math.abs(run)<0.01){ini=i+1;quite=x.g.data}});
+  const vis=l.slice(ini);
+  if(!s.v){sheet('Saldo entre vocês',`<div class="card sd-ok"><b>Vocês estão quites.</b><p class="mute">Ninguém deve nada para ninguém${quite?' desde '+esc(dataBR(quite)):''}. Quando um de vocês pagar algo dividido, ele aparece aqui.</p></div>`);
+    $('#shF [data-act=fechar]').textContent='Fechar';return}
+  const dev=s.dev,cred=dev==='a'?'b':'a',sg=dev==='b'?1:-1; /* sg: converte para "aumenta o que o devedor deve" */
+  const soma=f=>vis.filter(f).reduce((a,x)=>a+x.e*sg,0);
+  const porCred=soma(x=>x.g.tipo!=='acerto'&&x.g.por===cred),porDev=-soma(x=>x.g.tipo!=='acerto'&&x.g.por===dev),acertos=-soma(x=>x.g.tipo==='acerto');
+  const divTxt=g=>g.tipo==='acerto'?'acerto de contas':g.div==='meio'?(Math.abs(p-.5)<0.001?'dividido meio a meio':`dividido ${Math.round(p*100)}% ${N('a')} / ${Math.round((1-p)*100)}% ${N('b')}`):'todo de '+N(g.por==='a'?'b':'a');
+  const lin=(t,v,k)=>v>=0.005?`<div class="sd-l"><span>${t}</span><b class="${k}">${k==='sd-mais'?'+':'−'} ${brl(v)}</b></div>`:'';
+  const row=({g,e})=>{const d=e*sg,fut=String(g.data||'')>hoje();return`<div class="item"><button class="main" data-act="editGasto" data-id="${esc(g.id)}"><b>${esc(descG(g))}</b><small>${esc(dataBR(g.data))} · ${g.tipo==='acerto'?esc(N(g.por))+' pagou '+brl(g.valor)+' para '+esc(N(g.por==='a'?'b':'a')):esc(N(g.por))+' pagou '+brl(g.valor)+' · '+esc(divTxt(g))}${fut?' · ainda vai cair':''}</small></button><span class="val ${d>0?'sd-mais':'sd-menos'}">${d>0?'+':'−'} ${brl(Math.abs(d))}</span></div>`};
+  sheet(`${N(dev)} deve para ${N(cred)}`,
+    `<div class="card sd-res"><div class="big">${brl(s.v)}</div><p class="mute" style="margin-top:2px">${quite?'Conta desde '+esc(dataBR(quite))+', quando vocês ficaram quites.':'Conta desde o primeiro gasto lançado.'}</p>`+
+    lin(`${esc(N(cred))} pagou a parte de ${esc(N(dev))}`,porCred,'sd-mais')+
+    lin(`${esc(N(dev))} pagou a parte de ${esc(N(cred))}`,porDev,'sd-menos')+
+    lin(`Acertos que ${esc(N(dev))} já fez`,acertos,'sd-menos')+
+    `<div class="sd-l sd-tot"><span>${esc(N(dev))} deve</span><b>${brl(s.v)}</b></div></div>`+
+    `<h3 style="margin:18px 0 6px">De onde vem</h3><p class="mute" style="margin:0 0 8px"><b class="sd-mais">+</b> aumenta o que ${esc(N(dev))} deve · <b class="sd-menos">−</b> diminui. Toque num item para ver ou corrigir.</p>`+
+    `<div class="list">${vis.slice().reverse().map(row).join('')}</div>`+
+    `<div class="acts" style="margin-top:14px"><button type="button" class="btn" data-act="acertar">Acertar contas</button></div>`);
+  $('#shF [data-act=fechar]').textContent='Fechar';
+}
 function formAcerto(){
   const s=saldoTxt();if(!s.v)return;
   formGasto({tipo:'acerto',desc:'Acerto de contas',valor:s.v,data:hoje(),por:s.dev,div:'outro',cat:'Acerto',forma:'Pix'});
@@ -1104,7 +1140,8 @@ document.addEventListener('click',async e=>{
   if(a==='mes'){gMes=addMes(gMes,+b.dataset.k);return rGastos()}
   if(a==='irMes'){gMes=b.dataset.m;return rGastos()}
   if(a==='orcamento')return formOrcamento();
-  if(a==='acertar')return formAcerto();
+  if(a==='saldoDet')return saldoDetalhe();
+  if(a==='acertar'){fechar();return formAcerto()}
   if(a==='ksub'){ksub=b.dataset.sub;return rContas()}
   if(a==='prevN'){prevN=+b.dataset.n||3;return rContas()}
   if(a==='expandir'){const k=b.dataset.k;abertos.has(k)?abertos.delete(k):abertos.add(k);return rContas()}
