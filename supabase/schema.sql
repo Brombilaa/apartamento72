@@ -74,3 +74,24 @@ create or replace function public.minha_pessoa()
 returns text language sql stable security definer set search_path = ''
 as $$ select pessoa from public.membros where email = lower(auth.jwt() ->> 'email'); $$;
 -- Ex.: insert into public.membros (email, pessoa) values ('email@exemplo.com','a') on conflict (email) do update set pessoa = excluded.pessoa;
+
+-- Contas fixas pessoais (col 'contas' com data.dono = 'a' ou 'b'): os dois veem,
+-- mas só o dono cria, edita ou apaga. Contas sem dono são da casa (os dois mexem).
+create or replace function public.pode_mexer_conta(col text, data jsonb)
+returns boolean language sql stable set search_path = ''
+as $$
+  select col <> 'contas'
+      or coalesce(data->>'dono','') = ''
+      or data->>'dono' = public.minha_pessoa();
+$$;
+revoke all on function public.pode_mexer_conta(text, jsonb) from public, anon;
+grant execute on function public.pode_mexer_conta(text, jsonb) to authenticated;
+drop policy if exists "contas pessoais: so o dono cria"  on public.docs;
+drop policy if exists "contas pessoais: so o dono edita" on public.docs;
+drop policy if exists "contas pessoais: so o dono apaga" on public.docs;
+create policy "contas pessoais: so o dono cria" on public.docs as restrictive
+  for insert to authenticated with check (public.pode_mexer_conta(col, data));
+create policy "contas pessoais: so o dono edita" on public.docs as restrictive
+  for update to authenticated using (public.pode_mexer_conta(col, data)) with check (public.pode_mexer_conta(col, data));
+create policy "contas pessoais: so o dono apaga" on public.docs as restrictive
+  for delete to authenticated using (public.pode_mexer_conta(col, data));
