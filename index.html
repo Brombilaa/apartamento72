@@ -382,7 +382,7 @@ body #ap72-sair{color:var(--mute)}
 .hero .lbl{display:flex;align-items:center;gap:8px}.sd-ver{margin-left:auto;font-size:13px;font-weight:600;opacity:.9;background:rgba(255,255,255,.12);padding:4px 10px;border-radius:99px;white-space:nowrap}
 .sd-res .big{font-size:clamp(30px,8vw,40px);font-weight:800;letter-spacing:-.02em;line-height:1.05;font-variant-numeric:tabular-nums}
 .sd-l{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
-.sd-l b{white-space:nowrap}.sd-tot{font-weight:800;font-size:17px}
+.sd-l span{min-width:0}.sd-l b{white-space:nowrap;flex-shrink:0}.sd-tot{font-weight:800;font-size:17px}
 .sd-mais{color:var(--bad)}.sd-menos{color:var(--ok)}
 </style>
 </head>
@@ -604,7 +604,10 @@ const fechar=()=>{$('#sheet').hidden=true;sheetSave=sheetDelete=null};
 /* efeito de um gasto no saldo: positivo = Vitória (b) passa a dever mais para Léo (a) */
 function efeitoSaldo(g){const v=+g.valor||0,p=pa();
   if(g.div==='meio')return g.por==='a'?v*(1-p):-v*p;if(g.div==='outro')return g.por==='a'?v:-v;return 0}
-function saldo(){let n=0;for(const g of S.gastos)n+=efeitoSaldo(g);
+/* o saldo só conta o que já caiu até o fim deste mês (parcelas dos próximos meses ficam de fora) */
+const noSaldo=g=>String(g.data||'').slice(0,7)<=mesAtual();
+const futuroSaldo=()=>S.gastos.filter(g=>!noSaldo(g));
+function saldo(){let n=0;for(const g of S.gastos)if(noSaldo(g))n+=efeitoSaldo(g);
   return Math.round(n*100)/100}
 function saldoTxt(){const n=saldo();if(Math.abs(n)<0.01)return{t:'Vocês estão quites',v:0};
   return n>0?{t:`${N('b')} deve para ${N('a')}`,v:n,dev:'b'}:{t:`${N('a')} deve para ${N('b')}`,v:-n,dev:'a'}}
@@ -944,24 +947,25 @@ async function despagar(c){
 /* detalhe do saldo: o que aconteceu desde a última vez que ficaram quites */
 function saldoDetalhe(){
   const s=saldoTxt(),p=pa();
-  const l=S.gastos.map(g=>({g,e:efeitoSaldo(g)})).filter(x=>Math.abs(x.e)>=0.005)
+  const l=S.gastos.filter(noSaldo).map(g=>({g,e:efeitoSaldo(g)})).filter(x=>Math.abs(x.e)>=0.005)
     .sort((x,y)=>String(x.g.data||'').localeCompare(String(y.g.data||''))||String(x.g.criadoEm||'').localeCompare(String(y.g.criadoEm||'')));
   let run=0,ini=0,quite=null;l.forEach((x,i)=>{run+=x.e;if(Math.abs(run)<0.01){ini=i+1;quite=x.g.data}});
-  const vis=l.slice(ini);
-  if(!s.v){sheet('Saldo entre vocês',`<div class="card sd-ok"><b>Vocês estão quites.</b><p class="mute">Ninguém deve nada para ninguém${quite?' desde '+esc(dataBR(quite)):''}. Quando um de vocês pagar algo dividido, ele aparece aqui.</p></div>`);
+  const vis=l.slice(ini),futN=futuroSaldo().filter(g=>Math.abs(efeitoSaldo(g))>=0.005).length;
+  const futTxt=futN?`<p class="mute" style="margin:10px 0 0">${futN} ${futN===1?'parcela dos próximos meses ainda não entra':'parcelas dos próximos meses ainda não entram'}. Cada uma passa a contar no mês em que cai.</p>`:'';
+  if(!s.v){sheet('Saldo entre vocês',`<div class="card sd-ok"><b>Vocês estão quites em ${esc(nomeMes(mesAtual()).split(' ')[0])}.</b><p class="mute">Ninguém deve nada para ninguém${quite?' desde '+esc(dataBR(quite)):''}. Quando um de vocês pagar algo dividido, ele aparece aqui.</p>${futTxt}</div>`);
     $('#shF [data-act=fechar]').textContent='Fechar';return}
   const dev=s.dev,cred=dev==='a'?'b':'a',sg=dev==='b'?1:-1; /* sg: converte para "aumenta o que o devedor deve" */
   const soma=f=>vis.filter(f).reduce((a,x)=>a+x.e*sg,0);
   const porCred=soma(x=>x.g.tipo!=='acerto'&&x.g.por===cred),porDev=-soma(x=>x.g.tipo!=='acerto'&&x.g.por===dev),acertos=-soma(x=>x.g.tipo==='acerto');
   const divTxt=g=>g.tipo==='acerto'?'acerto de contas':g.div==='meio'?(Math.abs(p-.5)<0.001?'dividido meio a meio':`dividido ${Math.round(p*100)}% ${N('a')} / ${Math.round((1-p)*100)}% ${N('b')}`):'todo de '+N(g.por==='a'?'b':'a');
   const lin=(t,v,k)=>v>=0.005?`<div class="sd-l"><span>${t}</span><b class="${k}">${k==='sd-mais'?'+':'−'} ${brl(v)}</b></div>`:'';
-  const row=({g,e})=>{const d=e*sg,fut=String(g.data||'')>hoje();return`<div class="item"><button class="main" data-act="editGasto" data-id="${esc(g.id)}"><b>${esc(descG(g))}</b><small>${esc(dataBR(g.data))} · ${g.tipo==='acerto'?esc(N(g.por))+' pagou '+brl(g.valor)+' para '+esc(N(g.por==='a'?'b':'a')):esc(N(g.por))+' pagou '+brl(g.valor)+' · '+esc(divTxt(g))}${fut?' · ainda vai cair':''}</small></button><span class="val ${d>0?'sd-mais':'sd-menos'}">${d>0?'+':'−'} ${brl(Math.abs(d))}</span></div>`};
+  const row=({g,e})=>{const d=e*sg,fut=String(g.data||'')>hoje();return`<div class="item"><button class="main" data-act="editGasto" data-id="${esc(g.id)}"><b>${esc(descG(g))}</b><small>${esc(dataBR(g.data))} · ${g.tipo==='acerto'?esc(N(g.por))+' pagou '+brl(g.valor)+' para '+esc(N(g.por==='a'?'b':'a')):esc(N(g.por))+' pagou '+brl(g.valor)+' · '+esc(divTxt(g))}</small></button><span class="val ${d>0?'sd-mais':'sd-menos'}">${d>0?'+':'−'} ${brl(Math.abs(d))}</span></div>`};
   sheet(`${N(dev)} deve para ${N(cred)}`,
     `<div class="card sd-res"><div class="big">${brl(s.v)}</div><p class="mute" style="margin-top:2px">${quite?'Conta desde '+esc(dataBR(quite))+', quando vocês ficaram quites.':'Conta desde o primeiro gasto lançado.'}</p>`+
     lin(`${esc(N(cred))} pagou a parte de ${esc(N(dev))}`,porCred,'sd-mais')+
     lin(`${esc(N(dev))} pagou a parte de ${esc(N(cred))}`,porDev,'sd-menos')+
     lin(`Acertos que ${esc(N(dev))} já fez`,acertos,'sd-menos')+
-    `<div class="sd-l sd-tot"><span>${esc(N(dev))} deve</span><b>${brl(s.v)}</b></div></div>`+
+    `<div class="sd-l sd-tot"><span>${esc(N(dev))} deve em ${esc(nomeMes(mesAtual()).split(' ')[0])}</span><b>${brl(s.v)}</b></div>${futTxt}</div>`+
     `<h3 style="margin:18px 0 6px">De onde vem</h3><p class="mute" style="margin:0 0 8px"><b class="sd-mais">+</b> aumenta o que ${esc(N(dev))} deve · <b class="sd-menos">−</b> diminui. Toque num item para ver ou corrigir.</p>`+
     `<div class="list">${vis.slice().reverse().map(row).join('')}</div>`+
     `<div class="acts" style="margin-top:14px"><button type="button" class="btn" data-act="acertar">Acertar contas</button></div>`);
