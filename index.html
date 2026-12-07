@@ -365,7 +365,6 @@ input:hover:not(:focus),select:hover:not(:focus),textarea:hover:not(:focus){bord
     <div class="subtabs" role="tablist" aria-label="Tipos de conta fixa">
       <button class="subtab" role="tab" data-act="ksub" data-sub="casa">Da casa</button>
       <button class="subtab" role="tab" data-act="ksub" data-sub="casal">Do casal</button>
-      <button class="subtab" role="tab" data-act="ksub" data-sub="credito">Parcelados</button>
     </div>
     <div id="cBox"></div>
   </section>
@@ -447,7 +446,7 @@ const COLS=['compras','gastos','contas','tarefas','metas','notas','datas','enxov
 const S={};COLS.forEach(c=>S[c]=[]);
 let cfg={a:'Léo',b:'Vitória',pa:50},orc={},hist={};
 let fxAberto=false;try{fxAberto=localStorage.getItem('ap72-fx')==='1'}catch(e){}
-let db=null,dl=null,eu=null,gMes=mesAtual(),aMes=mesAtual(),aDia=hoje(),sub='tarefas',csub='lista',ksub='casa',prevN=3,prevQ='total',sheetSave=null,sheetDelete=null,undoFn=null,toastTimer=0,catSel='Mercado',ultimoBackup=null;
+let db=null,dl=null,eu=null,gMes=mesAtual(),aMes=mesAtual(),aDia=hoje(),sub='tarefas',csub='lista',ksub='casa',abertos=new Set(),prevN=3,prevQ='total',sheetSave=null,sheetDelete=null,undoFn=null,toastTimer=0,catSel='Mercado',ultimoBackup=null;
 try{eu=localStorage.getItem('ap72-eu')}catch(e){}
 const N=p=>p==='a'?cfg.a:p==='b'?cfg.b:p==='rodizio'?'Revezando':'Os dois';
 const pa=()=>Math.min(100,Math.max(0,+cfg.pa||0))/100;
@@ -668,16 +667,20 @@ function rContas(){
   $$('#v-contas .subtab').forEach(b=>b.setAttribute('aria-selected',b.dataset.sub===ksub?'true':'false'));
   $('#prevBox').innerHTML=telaPrev();
   let h='';
-  if(ksub==='credito'){$('#cBox').innerHTML=telaCredito();return}
   if(ksub==='casa'){const casa=S.contas.filter(c=>!donoC(c)).sort(ord);
-    h=casa.length?resumo(casa)+`<div class="list">${casa.map(contaRow).join('')}</div><p class="mute">Ao pagar uma conta da casa, ela entra nos gastos do mês e no saldo entre vocês. Toque no nome para ver o histórico mês a mês.</p>`
+    h=casa.length?resumo(casa)+listaExp('casa',casa,contaRow)
       :'<div class="card empty">Nenhuma conta da casa ainda. Comece pelo aluguel, condomínio, luz, água, gás e internet.</div>';
   }else{
-    h='<p class="mute" style="margin-top:0">As contas fixas pessoais de cada um. Os dois veem tudo, mas só o dono de cada conta pode adicionar, editar, pagar ou apagar.</p>';
-    for(const p of (eu==='b'?['b','a']:['a','b'])){const l=S.contas.filter(c=>donoC(c)===p).sort(ord),minha=p===eu;
+    h='';
+    const pls=parcelamentos();
+    for(const p of (eu==='b'?['b','a']:['a','b'])){const l=S.contas.filter(c=>donoC(c)===p).sort(ord),minha=p===eu,pl=pls.filter(x=>x.por===p);
+      const pm=pl.reduce((a,x)=>a+(String(x.prox.data||'').startsWith(m)?+x.prox.valor||0:0),0);
       h+=`<h3>${esc(N(p))}${minha?' <small class="mute">(você)</small>':''}</h3>`+
-       (l.length?resumo(l)+`<div class="list">${l.map(contaRow).join('')}</div>`
-        :`<div class="card empty">${minha?'Você ainda não tem contas fixas pessoais. Ex.: celular, academia, streaming, faculdade.':esc(N(p))+' ainda não cadastrou contas fixas pessoais.'}</div>`);}
+       (l.length?resumo(l)+listaExp('fixas-'+p,l,contaRow)
+        :`<div class="card empty">${minha?'Você ainda não tem contas fixas pessoais. Ex.: celular, academia, streaming, faculdade.':esc(N(p))+' ainda não cadastrou contas fixas pessoais.'}</div>`)+
+       `<div class="top" style="margin:14px 0 8px"><b style="flex:1">Parcelados${pl.length?` <small class="mute">· ${brl(pm)} em ${mn}</small>`:''}</b>${minha?'<button class="btn sm ghost" data-act="novoParc">Novo parcelado</button>':''}</div>`+
+       (pl.length?listaExp('parc-'+p,pl,parcRow):`<p class="mute" style="margin:0">Nenhum parcelamento em andamento${minha?'':' de '+esc(N(p))}.</p>`);
+    }
   }
   $('#cBox').innerHTML=h;
 }
@@ -700,13 +703,18 @@ function telaPrev(){
   const parcMes=k=>S.gastos.filter(x=>x.grupo&&x.nParcelas>1&&noFiltroParc(x)&&String(x.data||'').startsWith(k)).reduce((a,x)=>a+(+x.valor||0),0);
   const rows=meses.map(k=>({k,f:fixas,p:parcMes(k)})),mx=Math.max(1,...rows.map(r=>r.f+r.p)),tot=rows.reduce((a,r)=>a+r.f+r.p,0);
   const q=PREVQ().find(x=>x[0]===prevQ)[1];
-  const expl=prevQ==='total'?'Todas as contas fixas (da casa e do casal) mais todas as parcelas de cada mês.':prevQ==='casa'?'Contas da casa mais as parcelas divididas entre vocês.':`Contas fixas de ${esc(q)} mais as parcelas pessoais pagas por ${esc(q)}.`;
+  const _expl=prevQ==='total'?'Todas as contas fixas (da casa e do casal) mais todas as parcelas de cada mês.':prevQ==='casa'?'Contas da casa mais as parcelas divididas entre vocês.':`Contas fixas de ${esc(q)} mais as parcelas pessoais pagas por ${esc(q)}.`;
   return`<div class="card" style="margin-bottom:14px"><b style="display:block;margin-bottom:8px">Previsão de gastos fixos</b>`+
     `<div class="seg" style="margin-bottom:8px">${PREVQ().map(([k,l])=>`<label data-act="prevQ" data-q="${k}"><input type="radio" name="prevQ" value="${k}"${k===prevQ?' checked':''}><span>${esc(l)}</span></label>`).join('')}</div>`+
     `<div class="seg" style="margin-bottom:12px">${[3,6].map(n=>`<label data-act="prevN" data-n="${n}"><input type="radio" name="prevN" value="${n}"${n===prevN?' checked':''}><span>${n} meses</span></label>`).join('')}</div>`+
     `<div class="hist">${rows.map(r=>`<div class="r"><span>${esc(mesCurto(r.k))}/${r.k.slice(2,4)}</span><div class="bar"><i style="width:${(r.f+r.p)/mx*100}%"></i></div><span class="val">${brl(r.f+r.p)}</span></div>`).join('')}</div>`+
-    `<p class="mute" style="margin:8px 0 0">${esc(q)} em ${prevN} meses: <b>${brl(tot)}</b>. ${expl} Contas fixas: ${brl(fixas)} por mês.</p></div>`;
+    `<p class="mute" style="margin:8px 0 0">${esc(q)} em ${prevN} meses: <b>${brl(tot)}</b></p></div>`;
 }
+/* listas com 'ver todas / recolher' */
+const LIM_LISTA=3;
+function listaExp(k,itens,row){const ab=abertos.has(k),l=ab?itens:itens.slice(0,LIM_LISTA);
+  return`<div class="list">${l.map(row).join('')}</div>`+(itens.length>LIM_LISTA?`<button class="btn sm ghost" data-act="expandir" data-k="${esc(k)}" aria-expanded="${ab}" style="margin-top:8px;width:100%">${ab?'Recolher':`Ver todas (${itens.length})`}</button>`:'')}
+const parcRow=x=>{const pagas=x.n-x.fut.length;return`<div class="item"><button class="main" data-act="editGasto" data-id="${esc(x.prox.id)}"><b>${esc(x.desc)}</b><small>Parcela ${pagas+1} de ${x.n} · termina em ${esc(mesCurto(x.ult))}/${x.ult.slice(2,4)} · ${esc(DIV[x.div]||'')} · falta ${brl(x.resta)}</small></button><div class="end"><span class="val">${brl(x.prox.valor)}</span><span class="pill">por mês</span></div></div>`};
 function telaCredito(){
   const pl=parcelamentos();
   return `<div class="top" style="margin:16px 0 8px"><h3 style="margin:0;flex:1">Parcelamentos em andamento</h3><button class="btn sm" data-act="novoParc">Novo parcelamento</button></div>`+
@@ -1021,6 +1029,7 @@ document.addEventListener('click',async e=>{
   if(a==='acertar')return formAcerto();
   if(a==='ksub'){ksub=b.dataset.sub;return rContas()}
   if(a==='prevN'){prevN=+b.dataset.n||3;return rContas()}
+  if(a==='expandir'){const k=b.dataset.k;abertos.has(k)?abertos.delete(k):abertos.add(k);return rContas()}
   if(a==='prevQ'){prevQ=b.dataset.q||'total';return rContas()}
   if(a==='novoParc')return formGasto(null,2);
   if(a==='novaConta')return ksub==='credito'?formGasto(null,2):formConta(null,b.dataset.dono||(ksub==='casal'?eu:''));
