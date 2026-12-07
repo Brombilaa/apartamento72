@@ -493,6 +493,9 @@ function toast(t,undo){
   $('#toastT').textContent=t;undoFn=undo||null;$('#toastB').hidden=!undo;$('#toast').hidden=false;
   clearTimeout(toastTimer);toastTimer=setTimeout(()=>{$('#toast').hidden=true;undoFn=null},6000);
 }
+/* parcelas: 1x a 12x na lista, ou digitar mais */
+const parcFld=v=>{v=+v||1;const mais=v>12;return fld('Parcelas',`<select name="parc" data-parc>${Array.from({length:12},(_,i)=>`<option value="${i+1}"${!mais&&v===i+1?' selected':''}>${i+1===1?'À vista (1x)':(i+1)+'x'}</option>`).join('')}<option value="mais"${mais?' selected':''}>Mais de 12x (digitar)</option></select><input name="parcN" type="number" min="13" max="120" inputmode="numeric" placeholder="Quantas parcelas? Ex.: 18" value="${mais?v:''}" style="margin-top:8px"${mais?'':' hidden'}>`)};
+const lerParc=f=>Math.min(120,Math.max(1,f.parc==='mais'?parseInt(f.parcN)||1:parseInt(f.parc)||1));
 const fld=(l,inner)=>`<label class="f"><span>${l}</span>${inner}</label>`;
 const inp=(n,v,a='')=>`<input name="${n}" value="${esc(v??'')}" ${a}>`;
 const sel=(n,opts,v,a='')=>`<select name="${n}" ${a}>${opts.map(o=>{const[k,l]=Array.isArray(o)?o:[o,o];return`<option value="${esc(k)}"${k==v?' selected':''}>${esc(l)}</option>`}).join('')}</select>`;
@@ -769,13 +772,13 @@ function formGasto(g,parcIni){
     autoria(g)+fld('Descrição',inp('desc',g.desc,'required maxlength="80" placeholder="'+(parcIni?'Ex.: Geladeira em 10x':'Ex.: Mercado do mês')+'"'))+
     `<div class="row2">${fld(novo?'Valor total (R$)':'Valor (R$)',inp('valor',fmtNum(g.valor),'required inputmode="decimal" placeholder="0,00"'))}${fld(novo?'Data (1ª parcela)':'Data',inp('data',g.data,'type="date" required'))}</div>`+
     (acerto?'':`<div class="row2">${fld('Categoria',sel('cat',CAT_G,g.cat))}${fld('Forma de pagamento',sel('forma',FORMAS,g.forma||''))}</div>`)+
-    (novo?fld('Parcelas',inp('parc',String(parcIni||1),'type="number" min="1" max="48"'))+'<p class="mute" style="margin-top:-6px">Em 2x ou mais, cada parcela cai no seu mês, com o valor dividido.</p>':'')+
+    (novo?parcFld(parcIni||1)+'<p class="mute" style="margin-top:-6px">Em 2x ou mais, cada parcela cai no seu mês, com o valor dividido.</p>':'')+
     (g.nParcelas>1?'<p class="mute">Esta mudança vale só para esta parcela.</p>':'')+
     fld('Quem pagou',quem('por',g.por))+
     (acerto?'':fld('Como dividir',sel('div',[['meio',`Dividido (${N('a')} ${p}%, ${N('b')} ${100-p}%)`],['pessoal','Só de quem pagou (gasto pessoal)'],['outro','Todo do outro (pagou pelo outro)']],g.div))),
     async f=>{const v=num(f.valor);if(v<=0){toast('Informe um valor maior que zero.');return false}
       const base={...strip(g),desc:f.desc.trim(),cat:f.cat||g.cat||'Outros',forma:f.forma||g.forma||'',por:f.por||'a',div:f.div||g.div};
-      const n=novo?Math.min(48,Math.max(1,parseInt(f.parc)||1)):1;
+      const n=novo?lerParc(f):1;
       if(n===1)return put('gastos',g.id||newId(),{...base,valor:v,data:f.data,criado:g.criado||Date.now()});
       const grupo=newId(),cada=Math.floor(v/n*100)/100,ym=f.data.slice(0,7),dia=+f.data.slice(8,10);
       for(let i=0;i<n;i++){const m=addMes(ym,i),val=i===n-1?Math.round((v-cada*(n-1))*100)/100:cada;
@@ -891,11 +894,11 @@ function formEnx(x){
 function formComprado(x){
   sheet('Comprado: '+x.nome,
     `<div class="row2">${fld('Valor pago (R$)',inp('valor',fmtNum(x.preco),'required inputmode="decimal"'))}${fld('Forma de pagamento',sel('forma',FORMAS,'Pix'))}</div>`+
-    fld('Parcelas',inp('parc','1','type="number" min="1" max="48"'))+fld('Quem pagou',quem('por',eu||'a'))+fld('Como dividir',sel('div',[['meio','Dividido entre os dois'],['pessoal','Só de quem pagou']],'meio'))+
+    parcFld(1)+fld('Quem pagou',quem('por',eu||'a'))+fld('Como dividir',sel('div',[['meio','Dividido entre os dois'],['pessoal','Só de quem pagou']],'meio'))+
     '<label class="ck"><input type="checkbox" name="lancar" checked> Lançar nos gastos</label>',
     async f=>{const v=num(f.valor);let gid='';
       if(f.lancar){if(v<=0){toast('Informe um valor maior que zero.');return false}
-        const n=Math.min(48,Math.max(1,parseInt(f.parc)||1)),base={desc:x.nome,cat:'Casa',forma:f.forma,por:f.por||'a',div:f.div,enxId:x.id};
+        const n=lerParc(f),base={desc:x.nome,cat:'Casa',forma:f.forma,por:f.por||'a',div:f.div,enxId:x.id};
         if(n===1){gid=newId();if(!await put('gastos',gid,{...base,valor:v,data:hoje(),criado:Date.now()}))return false}
         else{const grupo=newId(),cada=Math.floor(v/n*100)/100,ym=mesAtual(),dia=new Date().getDate();gid=grupo+'-1';
           for(let i=0;i<n;i++){const m=addMes(ym,i);if(!await put('gastos',grupo+'-'+(i+1),{...base,valor:i===n-1?Math.round((v-cada*(n-1))*100)/100:cada,data:m+'-'+pad(Math.min(dia,diasNoMes(m))),grupo,parcela:i+1,nParcelas:n,criado:Date.now()}))return false}}}
@@ -1057,6 +1060,7 @@ document.addEventListener('click',async e=>{
   if(a==='json')return baixar('apartamento72-copia-'+hoje()+'.json',JSON.stringify(tudo(),null,1));
 });
 document.addEventListener('change',e=>{
+  if(e.target.matches&&e.target.matches('select[data-parc]')){const i=e.target.form&&e.target.form.querySelector('[name=parcN]');if(i){i.hidden=e.target.value!=='mais';if(!i.hidden)i.focus()}return}
   if(e.target.id==='restaurar'&&e.target.files[0]){restaurar(e.target.files[0]);return}
   if(e.target.classList.contains('obs')){const el=e.target,k=+el.dataset.k,v=el.value.trim();salvarComodo(el.dataset.id,r=>{if(!r.itens[k]||r.itens[k].obs===v)return null;r.itens[k].obs=v;return r})}
 });
