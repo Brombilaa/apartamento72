@@ -95,3 +95,20 @@ create policy "contas pessoais: so o dono edita" on public.docs as restrictive
   for update to authenticated using (public.pode_mexer_conta(col, data)) with check (public.pode_mexer_conta(col, data));
 create policy "contas pessoais: so o dono apaga" on public.docs as restrictive
   for delete to authenticated using (public.pode_mexer_conta(col, data));
+
+-- Arquivos PDF das notas (contratos e documentos). Bucket privado "documentos":
+-- só PDF, até 10 MB por arquivo, e só os membros do app leem, enviam ou apagam.
+-- Os arquivos ficam em notas/<id da nota>/...; a nota guarda a lista em data.arquivos.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('documentos', 'documentos', false, 10485760, array['application/pdf'])
+on conflict (id) do update set public = false,
+  file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
+drop policy if exists "documentos: membros leem"  on storage.objects;
+drop policy if exists "documentos: membros enviam" on storage.objects;
+drop policy if exists "documentos: membros apagam" on storage.objects;
+create policy "documentos: membros leem"   on storage.objects for select to authenticated
+  using (bucket_id = 'documentos' and public.eh_membro());
+create policy "documentos: membros enviam" on storage.objects for insert to authenticated
+  with check (bucket_id = 'documentos' and public.eh_membro());
+create policy "documentos: membros apagam" on storage.objects for delete to authenticated
+  using (bucket_id = 'documentos' and public.eh_membro());
