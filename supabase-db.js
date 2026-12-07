@@ -30,6 +30,7 @@
     pessoa = p;
     try { localStorage.setItem('ap72-pessoa', p); localStorage.setItem('ap72-eu', p); } catch (e) {}
     if (!mudou) return;
+    try { window.dispatchEvent(new CustomEvent('ap72-pessoa', { detail: p })); } catch (e) {}
     // o app já leu o valor antigo: escolhe pela própria tela dele, quando o botão aparecer
     var n = 0, t = setInterval(function () {
       var b = document.querySelector('[data-act="sou"][data-p="' + p + '"]');
