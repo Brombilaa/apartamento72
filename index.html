@@ -361,6 +361,10 @@ input:hover:not(:focus),select:hover:not(:focus),textarea:hover:not(:focus){bord
 
   <section class="view" id="v-contas" hidden>
     <div class="top"><h2>Contas fixas</h2><button class="btn sm ghost" data-act="ics">Avisos no celular</button><button class="btn" data-act="novaConta">Nova conta</button></div>
+    <div class="subtabs" role="tablist" aria-label="Tipos de conta fixa">
+      <button class="subtab" role="tab" data-act="ksub" data-sub="casa">Contas da casa</button>
+      <button class="subtab" role="tab" data-act="ksub" data-sub="casal">Contas do casal</button>
+    </div>
     <div id="cBox"></div>
   </section>
 
@@ -441,7 +445,7 @@ const COLS=['compras','gastos','contas','tarefas','metas','notas','datas','enxov
 const S={};COLS.forEach(c=>S[c]=[]);
 let cfg={a:'Léo',b:'Vitória',pa:50},orc={},hist={};
 let fxAberto=false;try{fxAberto=localStorage.getItem('ap72-fx')==='1'}catch(e){}
-let db=null,dl=null,eu=null,gMes=mesAtual(),aMes=mesAtual(),aDia=hoje(),sub='tarefas',csub='lista',sheetSave=null,sheetDelete=null,undoFn=null,toastTimer=0,catSel='Mercado',ultimoBackup=null;
+let db=null,dl=null,eu=null,gMes=mesAtual(),aMes=mesAtual(),aDia=hoje(),sub='tarefas',csub='lista',ksub='casa',sheetSave=null,sheetDelete=null,undoFn=null,toastTimer=0,catSel='Mercado',ultimoBackup=null;
 try{eu=localStorage.getItem('ap72-eu')}catch(e){}
 const N=p=>p==='a'?cfg.a:p==='b'?cfg.b:p==='rodizio'?'Revezando':'Os dois';
 const pa=()=>Math.min(100,Math.max(0,+cfg.pa||0))/100;
@@ -466,7 +470,7 @@ async function del(col,id){
 }
 function falha(e){
   const c=e&&e.code;
-  toast(c==='invalid_argument'?'Sem permissão para salvar. O Léo precisa te convidar como Editor(a).':c==='quota_exceeded'?'O espaço do app encheu. Apague itens antigos.':'Não foi possível salvar. Tente de novo.');
+  toast(c==='permission_denied'?'Sem permissão: só o dono pode mudar uma conta pessoal.':c==='invalid_argument'?'Sem permissão para salvar. O Léo precisa te convidar como Editor(a).':c==='quota_exceeded'?'O espaço do app encheu. Apague itens antigos.':'Não foi possível salvar. Tente de novo.');
 }
 async function apagar(col,item,label){
   if(await del(col,item.id))toast(label+' apagado',()=>put(col,item.id,strip(item)));
@@ -511,6 +515,9 @@ function saldo(){let n=0;const p=pa();for(const g of S.gastos){const v=+g.valor|
 function saldoTxt(){const n=saldo();if(Math.abs(n)<0.01)return{t:'Vocês estão quites',v:0};
   return n>0?{t:`${N('b')} deve para ${N('a')}`,v:n,dev:'b'}:{t:`${N('a')} deve para ${N('b')}`,v:-n,dev:'a'}}
 const diaConta=(c,m)=>Math.min(+c.dia||1,diasNoMes(m));
+/* contas fixas: dono '' = da casa (dos dois); 'a'/'b' = pessoal (só o dono mexe, o outro só vê) */
+const donoC=c=>c&&(c.dono==='a'||c.dono==='b')?c.dono:'';
+const podeConta=c=>!donoC(c)||donoC(c)===eu;
 function statusConta(c,m=mesAtual()){
   const pg=c.pagos&&c.pagos[m];if(pg)return{k:'ok',t:'Paga por '+N(pg.por),pg,ord:99};
   const d=diaConta(c,m),diff=d-new Date().getDate();
@@ -533,7 +540,7 @@ const responsavel=t=>t.quem==='rodizio'?(t.vez||'a'):t.quem;
 const nomeItem=x=>x.nome||x.desc||x.titulo||x.comodo||'';
 /* eventos da agenda num mês: contas e datas */
 function eventosMes(m){const ev={};const addE=(d,e)=>(ev[d]=ev[d]||[]).push(e);
-  for(const c of S.contas){const d=m+'-'+pad(diaConta(c,m));const pg=c.pagos&&c.pagos[m];addE(d,{t:'conta',k:pg?'ok':(d<hoje()?'bad':'warn'),txt:c.nome+' · '+brl(pg?pg.valor:c.valor),sub:pg?'Paga por '+N(pg.por):'Vencimento',id:c.id})}
+  for(const c of S.contas){const d=m+'-'+pad(diaConta(c,m));const pg=c.pagos&&c.pagos[m];addE(d,{t:'conta',k:pg?'ok':(d<hoje()?'bad':'warn'),txt:c.nome+(donoC(c)?' ('+N(donoC(c))+')':'')+' · '+brl(pg?pg.valor:c.valor),sub:pg?'Paga por '+N(pg.por):'Vencimento',id:c.id})}
   for(const x of S.datas){if(!x.data)continue;let d=null;
     if(x.data.slice(0,7)===m)d=x.data;else if(x.anual&&x.data.slice(5,7)===m.slice(5,7)&&x.data.slice(0,7)<m)d=m+'-'+pad(Math.min(+x.data.slice(8,10),diasNoMes(m)));
     if(d)addE(d,{t:'data',k:'data',txt:x.titulo,sub:x.anual?'Todo ano'+(d.slice(0,4)!==x.data.slice(0,4)?' · desde '+x.data.slice(0,4):''):'Data importante',id:x.id})}
@@ -543,7 +550,7 @@ function proximos(dias){const out=[];const h=hoje();let m=mesAtual();const lim=n
   return out.sort((a,b)=>a.d.localeCompare(b.d))}
 
 /* ---------- linhas ---------- */
-const contaRow=c=>{const s=statusConta(c);return`<div class="item"><button class="main" data-act="editConta" data-id="${esc(c.id)}"><b>${esc(c.nome)}</b><small>${esc(c.cat||'Contas')} · todo dia ${esc(c.dia)} · ver histórico</small></button><div class="end"><span class="val">${brl(s.pg?s.pg.valor:c.valor)}</span><span class="pill ${s.k}">${esc(s.t)}</span></div>${s.pg?`<button class="btn sm ghost" data-act="despagar" data-id="${esc(c.id)}">Desfazer</button>`:`<button class="btn sm" data-act="pagar" data-id="${esc(c.id)}">Pagar</button>`}</div>`};
+const contaRow=c=>{const s=statusConta(c),pode=podeConta(c);return`<div class="item"><button class="main" data-act="editConta" data-id="${esc(c.id)}"><b>${esc(c.nome)}</b><small>${esc(c.cat||'Contas')} · todo dia ${esc(c.dia)} · ${pode?'ver histórico':'só '+esc(N(donoC(c)))+' edita'}</small></button><div class="end"><span class="val">${brl(s.pg?s.pg.valor:c.valor)}</span><span class="pill ${s.k}">${esc(s.t)}</span></div>${!pode?'':s.pg?`<button class="btn sm ghost" data-act="despagar" data-id="${esc(c.id)}">Desfazer</button>`:`<button class="btn sm" data-act="pagar" data-id="${esc(c.id)}">Pagar</button>`}</div>`};
 const gastoRow=g=>`<div class="item"><button class="main" data-act="editGasto" data-id="${esc(g.id)}"><b>${esc(descG(g))}</b><small>${esc(dataBR(g.data))} · ${esc(g.cat)}${g.forma?' · '+esc(g.forma):''} · ${esc(N(g.por))} pagou${g.tipo==='acerto'?'':' · '+esc(DIV[g.div]||'')}</small></button><span class="val">${brl(g.valor)}</span></div>`;
 const metaCard=m=>{const alvo=+m.alvo||0,at=+m.atual||0,p=alvo>0?Math.min(100,at/alvo*100):0,falta=Math.max(0,alvo-at);let ritmo='';
   if(m.prazo&&falta>0){const[y,mm]=m.prazo.split('-').map(Number);const d=new Date();const meses=(y-d.getFullYear())*12+(mm-1-d.getMonth());
@@ -555,7 +562,7 @@ const evRow=e=>`<div class="item"><span class="dot ${esc(e.k)}"></span><button c
 /* ---------- telas ---------- */
 function rInicio(){
   const s=saldoTxt(),m=mesAtual();
-  const pend=S.contas.map(c=>({c,s:statusConta(c)})).filter(x=>!x.s.pg).sort((a,b)=>a.s.ord-b.s.ord);
+  const pend=S.contas.filter(podeConta).map(c=>({c,s:statusConta(c)})).filter(x=>!x.s.pg).sort((a,b)=>a.s.ord-b.s.ord);
   const tot=totalMes(m);
   const nl0=naListaSet(),nF=S.fixos.filter(x=>x.falta&&!nl0.has(chave(x.nome))).length,nC=S.compras.filter(c=>!c.feito).length+nF,nT=S.tarefas.filter(t=>!feita(t)).length;
   const meta=[...S.metas].sort((a,b)=>(a.criado||0)-(b.criado||0))[0];
@@ -574,7 +581,7 @@ function rInicio(){
      <button class="card stat" data-go="casa"><div class="mute" style="margin:0">Tarefas pendentes</div><div class="n">${nT}</div></button>
    </div>`+
    `<h3>Contas a pagar em ${esc(nomeMes(m))}</h3>`+
-   (S.contas.length?(pend.length?`<div class="list">${pend.slice(0,6).map(x=>contaRow(x.c)).join('')}</div>`:`<div class="card empty">Todas as contas do mês estão pagas.</div>`):`<div class="card empty">Cadastre aluguel, condomínio, luz e internet em <a href="#contas">Contas</a> para ver os vencimentos aqui.</div>`)+
+   (S.contas.some(podeConta)?(pend.length?`<div class="list">${pend.slice(0,6).map(x=>contaRow(x.c)).join('')}</div>`:`<div class="card empty">Todas as contas do mês estão pagas.</div>`):`<div class="card empty">Cadastre aluguel, condomínio, luz e internet em <a href="#contas">Contas</a> para ver os vencimentos aqui.</div>`)+
    (prox.length?`<h3>Próximas datas</h3><div class="list">${prox.slice(0,4).map(evRow).join('')}</div>`:'')+
    (meta?`<h3>Meta principal</h3>${metaCard(meta)}`:`<h3>Meta principal</h3><div class="card empty">Que tal criar a meta “Entrada do apê 72”? <a href="#metas">Criar meta</a></div>`)+
    (feed.length?`<h3>Mexeram por último</h3><div class="list feed">${feed.map(({c,x})=>{const novo=!x.criado||x.editadoEm-x.criado<3000;return`<div class="item"><div class="main"><b>${esc(nomeItem(x))}</b><small>${esc(COLN[c])} · ${x.editadoPor?esc(N(x.editadoPor))+(novo?' adicionou':' editou'):(novo?'adicionado':'editado')} · ${esc(dtBR(x.editadoEm))}</small></div></div>`}).join('')}</div>`:'');
@@ -650,10 +657,22 @@ function rGastos(){
   `<h3>Lançamentos</h3>`+(lista.length?`<div class="list">${lista.map(gastoRow).join('')}</div>`:'<div class="card empty">Nenhum lançamento neste mês.</div>');
 }
 function rContas(){
-  const l=[...S.contas].sort((a,b)=>(+a.dia||0)-(+b.dia||0));
-  const tot=l.reduce((a,c)=>a+(+c.valor||0),0),pg=l.reduce((a,c)=>{const p=c.pagos&&c.pagos[mesAtual()];return a+(p?+p.valor||0:0)},0);
-  $('#cBox').innerHTML=l.length?`<div class="card" style="margin-bottom:12px"><div class="mv"><span>Previsto por mês: <b>${brl(tot)}</b></span><span>Pago em ${esc(nomeMes(mesAtual()).split(' ')[0])}: <b>${brl(pg)}</b></span></div><div class="bar"><i style="width:${tot?Math.min(100,pg/tot*100):0}%"></i></div></div><div class="list">${l.map(contaRow).join('')}</div><p class="mute">Ao pagar uma conta, ela entra nos gastos do mês e no saldo entre vocês. Toque no nome para ver o histórico mês a mês.</p>`
-   :'<div class="card empty">Nenhuma conta fixa ainda. Comece pelo aluguel, condomínio, luz, água, gás e internet.</div>';
+  const m=mesAtual(),mn=esc(nomeMes(m).split(' ')[0]),ord=(a,b)=>(+a.dia||0)-(+b.dia||0);
+  const resumo=l=>{const tot=l.reduce((a,c)=>a+(+c.valor||0),0),pg=l.reduce((a,c)=>{const p=c.pagos&&c.pagos[m];return a+(p?+p.valor||0:0)},0);
+    return`<div class="card" style="margin-bottom:12px"><div class="mv"><span>Previsto por mês: <b>${brl(tot)}</b></span><span>Pago em ${mn}: <b>${brl(pg)}</b></span></div><div class="bar"><i style="width:${tot?Math.min(100,pg/tot*100):0}%"></i></div></div>`};
+  $$('#v-contas .subtab').forEach(b=>b.setAttribute('aria-selected',b.dataset.sub===ksub?'true':'false'));
+  let h='';
+  if(ksub==='casa'){const casa=S.contas.filter(c=>!donoC(c)).sort(ord);
+    h=casa.length?resumo(casa)+`<div class="list">${casa.map(contaRow).join('')}</div><p class="mute">Ao pagar uma conta da casa, ela entra nos gastos do mês e no saldo entre vocês. Toque no nome para ver o histórico mês a mês.</p>`
+      :'<div class="card empty">Nenhuma conta da casa ainda. Comece pelo aluguel, condomínio, luz, água, gás e internet.</div>';
+  }else{
+    h='<p class="mute" style="margin-top:0">As contas fixas pessoais de cada um. Os dois veem tudo, mas só o dono de cada conta pode adicionar, editar, pagar ou apagar.</p>';
+    for(const p of (eu==='b'?['b','a']:['a','b'])){const l=S.contas.filter(c=>donoC(c)===p).sort(ord),minha=p===eu;
+      h+=`<h3>${esc(N(p))}${minha?' <small class="mute">(você)</small>':''}</h3>`+
+       (l.length?resumo(l)+`<div class="list">${l.map(contaRow).join('')}</div>`
+        :`<div class="card empty">${minha?'Você ainda não tem contas fixas pessoais. Ex.: celular, academia, streaming, faculdade.':esc(N(p))+' ainda não cadastrou contas fixas pessoais.'}</div>`);}
+  }
+  $('#cBox').innerHTML=h;
 }
 function rAgenda(){
   $('#aMesL').textContent=cap(nomeMes(aMes));
@@ -740,7 +759,7 @@ function formGasto(g){
       toast(`Lançado em ${n} parcelas de ${brl(cada)}.`);return true},
     g.id?async()=>{
       if(g.grupo){const l=S.gastos.filter(x=>x.grupo===g.grupo);return apagarVarios('gastos',l,`${l.length} parcelas apagadas`)}
-      if(g.contaId){const c=S.contas.find(x=>x.id===g.contaId);if(c&&c.pagos&&c.pagos[g.mesConta]){const pg={...c.pagos};delete pg[g.mesConta];await put('contas',c.id,{...strip(c),pagos:pg})}}
+      if(g.contaId){const c=S.contas.find(x=>x.id===g.contaId);if(c&&!podeConta(c)){toast('Este gasto é o pagamento de uma conta pessoal de '+N(donoC(c))+'. Só '+N(donoC(c))+' pode apagar.');return}if(c&&c.pagos&&c.pagos[g.mesConta]){const pg={...c.pagos};delete pg[g.mesConta];await put('contas',c.id,{...strip(c),pagos:pg})}}
       if(g.enxId){const x=S.enxoval.find(e=>e.id===g.enxId);if(x)await put('enxoval',x.id,{...strip(x),gastoId:''})}
       await apagar('gastos',g,'Gasto')}:null,g.grupo?'Apagar todas as parcelas':'Apagar');
 }
@@ -751,27 +770,36 @@ function histConta(c){
   const ult=vals[0],var_=med?Math.round((ult/med-1)*100):0;
   return`<div class="hist"><p class="mute" style="margin:0 0 8px">Média: <b>${brl(med)}</b>${ent.length>1?` · último mês ${var_>0?var_+'% acima':var_<0?(-var_)+'% abaixo':'igual à'} da média`:''}</p>${ent.map(([m,p])=>`<div class="r"><span>${esc(mesCurto(m))}/${m.slice(2,4)}</span><div class="bar"><i style="width:${(+p.valor||0)/mx*100}%"></i></div><span class="val">${brl(p.valor)}</span></div>`).join('')}</div>`;
 }
-function formConta(c){
-  c=c||{dia:10,cat:'Contas'};
-  sheet(c.id?c.nome:'Nova conta fixa',
+function formConta(c,dono){
+  c=c||{dia:10,cat:'Contas',dono:dono===eu?eu:''};
+  if(!podeConta(c)){
+    sheet(c.nome,`<p class="mute" style="margin-top:0">Conta fixa pessoal de <b>${esc(N(donoC(c)))}</b>. Você pode ver, mas só ${esc(N(donoC(c)))} pode editar, pagar ou apagar.</p>`+
+      `<div class="card" style="margin-bottom:12px"><div class="mv"><span>Valor previsto: <b>${brl(c.valor)}</b></span><span>Vence todo dia <b>${esc(c.dia)}</b></span></div><p class="mute" style="margin:6px 0 0">${esc(c.cat||'Contas')} · ${esc(statusConta(c).t)}</p></div>`+
+      '<h3>Histórico</h3>'+histConta(c)+autoria(c),null,null);
+    return;
+  }
+  const deQuem=eu?fld('De quem é',sel('dono',[['','Da casa (dos dois)'],[eu,'Só minha ('+N(eu)+')']],donoC(c))):'';
+  sheet(c.id?c.nome:(donoC(c)?'Nova conta fixa minha':'Nova conta fixa'),
     (c.id?'<h3 style="margin-top:0">Histórico</h3>'+histConta(c)+'<h3>Dados da conta</h3>':'')+autoria(c)+
-    fld('Nome',inp('nome',c.nome,'required maxlength="60" placeholder="Ex.: Aluguel, Condomínio, Luz"'))+
+    deQuem+fld('Nome',inp('nome',c.nome,'required maxlength="60" placeholder="Ex.: Aluguel, Condomínio, Luz"'))+
     `<div class="row2">${fld('Valor previsto (R$)',inp('valor',fmtNum(c.valor),'inputmode="decimal" placeholder="0,00"'))}${fld('Vence todo dia',inp('dia',c.dia,'type="number" min="1" max="31" required'))}</div>`+
     fld('Categoria',sel('cat',CAT_G,c.cat))+'<p class="mute" style="margin-top:-4px">Para contas que mudam todo mês (luz, água), coloque uma média. Você ajusta o valor na hora de pagar.</p>',
-    f=>{const d=Math.min(31,Math.max(1,parseInt(f.dia)||1));return put('contas',c.id||newId(),{...strip(c),nome:f.nome.trim(),valor:num(f.valor),dia:d,cat:f.cat,pagos:c.pagos||{},criado:c.criado||Date.now()})},
+    f=>{const d=Math.min(31,Math.max(1,parseInt(f.dia)||1));const dn=eu&&f.dono===eu?eu:'';return put('contas',c.id||newId(),{...strip(c),nome:f.nome.trim(),valor:num(f.valor),dia:d,cat:f.cat,dono:dn,pagos:c.pagos||{},criado:c.criado||Date.now()})},
     c.id?()=>apagar('contas',c,'Conta'):null);
 }
 function formPagar(c){
-  const m=mesAtual();
+  if(!podeConta(c)){toast('Só '+N(donoC(c))+' pode pagar esta conta.');return}
+  const m=mesAtual(),dn=donoC(c);
   sheet('Pagar '+c.nome,
     `<div class="row2">${fld('Valor pago (R$)',inp('valor',fmtNum(c.valor),'required inputmode="decimal"'))}${fld('Data',inp('data',hoje(),'type="date" required'))}</div>`+
-    `<div class="row2">${fld('Forma de pagamento',sel('forma',FORMAS,'Pix'))}${fld('Como dividir',sel('div',[['meio','Dividido entre os dois'],['pessoal','Só de quem pagou']],'meio'))}</div>`+fld('Quem pagou',quem('por',eu||'a')),
+    `<div class="row2">${fld('Forma de pagamento',sel('forma',FORMAS,'Pix'))}${fld('Como dividir',sel('div',[['meio','Dividido entre os dois'],['pessoal','Só de quem pagou']],dn?'pessoal':'meio'))}</div>`+(dn?`<p class="mute">Conta pessoal: entra nos gastos como paga por ${esc(N(dn))}.</p>`:fld('Quem pagou',quem('por',eu||'a'))),
     async f=>{const v=num(f.valor);if(v<=0){toast('Informe um valor maior que zero.');return false}
-      const gid=newId(),por=f.por||'a';
+      const gid=newId(),por=dn||f.por||'a';
       if(!await put('gastos',gid,{desc:c.nome,valor:v,data:f.data,cat:c.cat||'Contas',forma:f.forma,por,div:f.div,contaId:c.id,mesConta:m,criado:Date.now()}))return false;
       return put('contas',c.id,{...strip(c),pagos:{...(c.pagos||{}),[m]:{por,valor:v,gid}}})});
 }
 async function despagar(c){
+  if(!podeConta(c)){toast('Só '+N(donoC(c))+' pode desfazer este pagamento.');return}
   const m=mesAtual(),pg=c.pagos&&c.pagos[m];if(!pg)return;
   const g=S.gastos.find(x=>x.id===pg.gid);if(g)await del('gastos',g.id);
   const p={...c.pagos};delete p[m];await put('contas',c.id,{...strip(c),pagos:p});toast('Pagamento desfeito.');
@@ -900,7 +928,7 @@ function icsTxt(s){return String(s).replace(/\\/g,'\\\\').replace(/;/g,'\\;').re
 function gerarICS(){
   const st=new Date().toISOString().replace(/[-:]/g,'').slice(0,15)+'Z',d8=s=>s.replace(/-/g,''),L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Apartamento 72//PT-BR','CALSCALE:GREGORIAN','X-WR-CALNAME:Apartamento 72'];
   const alarmes=t=>['BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+icsTxt(t),'TRIGGER:-PT15H','END:VALARM','BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+icsTxt(t),'TRIGGER:PT9H','END:VALARM'];
-  for(const c of S.contas){const m=mesAtual(),dia=+c.dia||1;let ini;
+  for(const c of S.contas.filter(podeConta)){const m=mesAtual(),dia=+c.dia||1;let ini;
     ini=m+'-'+pad(Math.min(dia,diasNoMes(m)));if(ini<hoje()){const m2=addMes(m,1);ini=m2+'-'+pad(Math.min(dia,diasNoMes(m2)))}
     const t=`Vence: ${c.nome} (${brl(c.valor)})`;
     L.push('BEGIN:VEVENT','UID:conta-'+c.id+'@ap72','DTSTAMP:'+st,'DTSTART;VALUE=DATE:'+d8(ini),'RRULE:FREQ=MONTHLY;'+(dia>28?(dia===31?'BYMONTHDAY=-1':'BYMONTHDAY='+Array.from({length:dia-27},(_,i)=>28+i).join(',')+';BYSETPOS=-1'):'BYMONTHDAY='+dia),'SUMMARY:'+icsTxt(t),...alarmes(t),'END:VEVENT')}
@@ -952,7 +980,8 @@ document.addEventListener('click',async e=>{
   if(a==='irMes'){gMes=b.dataset.m;return rGastos()}
   if(a==='orcamento')return formOrcamento();
   if(a==='acertar')return formAcerto();
-  if(a==='novaConta')return formConta();
+  if(a==='ksub'){ksub=b.dataset.sub;return rContas()}
+  if(a==='novaConta')return formConta(null,b.dataset.dono||(ksub==='casal'?eu:''));
   if(a==='editConta')return formConta(find('contas',id));
   if(a==='pagar')return formPagar(find('contas',id));
   if(a==='despagar')return despagar(find('contas',id));
