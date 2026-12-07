@@ -168,6 +168,21 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--blue)}
 .vadd{gap:8px;flex-wrap:nowrap}.vadd input{min-height:40px}
 .file{display:inline-flex;align-items:center;cursor:pointer}
 .panel textarea[readonly]{font-size:14px}
+/* PDFs das notas */
+.arqs{border:1px solid var(--line);border-radius:14px;padding:4px 0;margin:0 0 12px;overflow:hidden}
+.arqs .item:first-child{border-top:0}
+#arqBox .item{padding:12px 14px;gap:10px}
+#arqBox .item>.main{flex:1 1 100%;min-width:0;display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:12px;text-align:left;padding:0;background:none;border:0;font:inherit;color:inherit;cursor:pointer}
+#arqBox .item>.btn{flex:1 1 0;min-height:38px}
+.arqs .ic{flex:none;width:36px;height:44px;border-radius:7px;background:color-mix(in srgb,var(--bad) 14%,transparent);color:var(--bad);display:grid;place-items:center;font-size:10px;font-weight:800;letter-spacing:.03em}
+.arqs .nm{min-width:0}.arqs .nm b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px}.arqs .nm small{color:var(--mute)}
+.arqs .item.tira .nm b{text-decoration:line-through;opacity:.6}
+.arqs .vazio{padding:12px 14px;margin:0;color:var(--mute);font-size:14px}
+.arqUp{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 6px}
+.arqUp input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.arqDica{font-size:13px;color:var(--mute);margin:0 0 14px}
+.nota .clip{display:inline-flex;align-items:center;gap:6px;margin-top:8px;font-size:13px;font-weight:600;color:var(--blue)}
+.nota .clip svg{width:15px;height:15px}
 </style>
 <style id="visual">
 /* VISUAL v2: front end refeito. Verde escuro, preto e bege. Claro/escuro automático (data-tema força).
@@ -576,6 +591,60 @@ async function baixar(nome,conteudo){
   try{await dl.save({filename:nome,data:conteudo})}catch(e){toast('O download não foi concluído.')}
 }
 
+/* ---------- PDFs das notas (Supabase Storage, bucket privado "documentos") ---------- */
+const ARQ_BUCKET='documentos',ARQ_MAX=10*1024*1024,ARQ_QTD=15;
+const arqSt=()=>window.AP72_SB&&window.AP72_SB.storage?window.AP72_SB.storage.from(ARQ_BUCKET):null;
+const tamTxt=b=>b>=1048576?(b/1048576).toFixed(1).replace('.0','').replace('.',',')+' MB':Math.max(1,Math.round(b/1024))+' KB';
+const ehPdf=f=>f&&(f.type==='application/pdf'||/\.pdf$/i.test(f.name||''));
+let notaArq=null; // estado da folha aberta: {id, lista, novos:[File], tira:Set(path)}
+async function baixarArq(path,nome){
+  const st=arqSt();if(!st){toast('Os PDFs só abrem no app (apartamento72.vercel.app).');return}
+  const{data,error}=await st.createSignedUrl(path,120,{download:nome||true});
+  if(error||!data){toast('Não foi possível baixar o PDF. Tente de novo.');return}
+  const a=document.createElement('a');a.href=data.signedUrl;a.rel='noopener';document.body.appendChild(a);a.click();a.remove();
+}
+async function apagarArqs(paths){const st=arqSt();if(st&&paths.length)try{await st.remove(paths)}catch(e){}}
+function rArqs(){
+  const box=$('#arqBox');if(!box||!notaArq)return;const{lista,novos,tira}=notaArq;
+  const ic='<span class="ic">PDF</span>';
+  const ex=lista.map((x,i)=>{const t=tira.has(x.path);return`<div class="item${t?' tira':''}"><button type="button" class="main" data-act="arqBaixar" data-i="${i}" ${t?'disabled':''}>${ic}<span class="nm"><b>${esc(x.nome)}</b><small>${esc(tamTxt(+x.tam||0))}${x.por?' · '+esc(N(x.por)):''}${x.em?' · '+esc(dtBR(x.em)):''}${t?' · será removido ao salvar':''}</small></span></button>${t?`<button type="button" class="btn sm ghost" data-act="arqVolta" data-i="${i}">Desfazer</button>`:`<button type="button" class="btn sm ghost" data-act="arqBaixar" data-i="${i}">Baixar</button><button type="button" class="btn sm ghost danger" data-act="arqTira" data-i="${i}">Remover</button>`}</div>`}).join('');
+  const nv=novos.map((f,i)=>`<div class="item"><span class="main">${ic}<span class="nm"><b>${esc(f.name)}</b><small>${esc(tamTxt(f.size))} · novo, envia ao salvar</small></span></span><button type="button" class="btn sm ghost danger" data-act="arqNovoTira" data-i="${i}">Remover</button></div>`).join('');
+  box.innerHTML=ex||nv?ex+nv:'<p class="vazio">Nenhum PDF nesta nota ainda.</p>';
+}
+function arqCampo(n){
+  if(!arqSt())return fld('Arquivos PDF','<p class="arqDica" style="margin:0">Para anexar PDFs, use o app em apartamento72.vercel.app.</p>');
+  notaArq={id:n.id||newId(),lista:Array.isArray(n.arquivos)?n.arquivos.slice():[],novos:[],tira:new Set()};
+  return`<div class="f"><span>Arquivos PDF</span></div><div class="arqs" id="arqBox"></div>`+
+    `<div class="arqUp"><label class="btn ghost sm"><input type="file" id="arqIn" accept="application/pdf,.pdf" multiple>Anexar PDF</label></div>`+
+    `<p class="arqDica">Só PDF, até ${tamTxt(ARQ_MAX)} cada. Ex.: contrato de aluguel, vistoria, boletos.</p>`;
+}
+function arqEscolhidos(files){
+  if(!notaArq)return;const ruins=[],grandes=[];
+  for(const f of files){
+    if(!ehPdf(f)){ruins.push(f.name);continue}
+    if(f.size>ARQ_MAX){grandes.push(f.name);continue}
+    if(notaArq.lista.length-notaArq.tira.size+notaArq.novos.length>=ARQ_QTD){toast(`No máximo ${ARQ_QTD} PDFs por nota.`);break}
+    notaArq.novos.push(f);
+  }
+  if(ruins.length)toast('Só dá para anexar PDF. Ignorado: '+ruins.join(', '));
+  else if(grandes.length)toast(`Arquivo maior que ${tamTxt(ARQ_MAX)}: `+grandes.join(', '));
+  rArqs();
+}
+/* envia os PDFs novos e devolve a lista final para gravar na nota (null se falhar) */
+async function arqSalvar(){
+  if(!notaArq)return undefined;const st=arqSt(),{id,novos,tira}=notaArq;
+  const lista=notaArq.lista.filter(x=>!tira.has(x.path)),enviados=[];
+  for(const f of novos){
+    const path=`notas/${id}/${Date.now().toString(36)}-${Math.random().toString(36).slice(2,8)}.pdf`;
+    toast(`Enviando ${f.name}…`);
+    const{error}=await st.upload(path,f,{contentType:'application/pdf',upsert:false});
+    if(error){await apagarArqs(enviados.map(x=>x.path));toast(/size|large/i.test(error.message||'')?`O arquivo ${f.name} passou de ${tamTxt(ARQ_MAX)}.`:`Não foi possível enviar ${f.name}. Tente de novo.`);return null}
+    enviados.push({path,nome:f.name.slice(0,140),tam:f.size,por:eu||'',em:Date.now()});
+  }
+  if(enviados.length)toast(enviados.length===1?'PDF enviado':enviados.length+' PDFs enviados');
+  return{lista:lista.concat(enviados),enviados,tirar:[...tira]};
+}
+
 /* ---------- interface ---------- */
 function toast(t,undo){
   $('#toastT').textContent=t;undoFn=undo||null;$('#toastB').hidden=!undo;$('#toast').hidden=false;
@@ -598,7 +667,7 @@ function sheet(title,body,onSave,onDelete,delLabel){
   sheetSave=onSave;sheetDelete=onDelete||null;$('#sheet').hidden=false;$('.panel').scrollTop=0;
   if(matchMedia('(pointer:fine)').matches){const f=$('#shF input:not([type=radio]):not([type=checkbox]):not([type=file]),#shF textarea');f&&f.focus()}
 }
-const fechar=()=>{$('#sheet').hidden=true;sheetSave=sheetDelete=null};
+const fechar=()=>{$('#sheet').hidden=true;sheetSave=sheetDelete=null;notaArq=null};
 
 /* ---------- regras ---------- */
 /* efeito de um gasto no saldo: positivo = Vitória (b) passa a dever mais para Léo (a) */
@@ -865,8 +934,8 @@ function rMetas(){
 }
 function rNotas(){
   const q=$('#busca').value.trim().toLowerCase();
-  const l=S.notas.filter(n=>!q||(n.titulo+' '+n.texto).toLowerCase().includes(q)).sort((a,b)=>(b.fixa?1:0)-(a.fixa?1:0)||(b.atualizado||0)-(a.atualizado||0));
-  $('#nBox').innerHTML=l.length?`<div class="grid">${l.map(n=>`<button class="card nota" data-act="editNota" data-id="${esc(n.id)}">${n.fixa?'<span class="pill">Fixada</span> ':''}<b>${esc(n.titulo)}</b><p>${esc(String(n.texto||'').slice(0,260))}${String(n.texto||'').length>260?'…':''}</p>${n.editadoPor?`<small class="mute">Editada por ${esc(N(n.editadoPor))} em ${esc(dtBR(n.editadoEm))}</small>`:''}</button>`).join('')}</div>`
+  const l=S.notas.filter(n=>!q||(n.titulo+' '+n.texto+' '+(n.arquivos||[]).map(x=>x.nome).join(' ')).toLowerCase().includes(q)).sort((a,b)=>(b.fixa?1:0)-(a.fixa?1:0)||(b.atualizado||0)-(a.atualizado||0));
+  $('#nBox').innerHTML=l.length?`<div class="grid">${l.map(n=>`<button class="card nota" data-act="editNota" data-id="${esc(n.id)}">${n.fixa?'<span class="pill">Fixada</span> ':''}<b>${esc(n.titulo)}</b><p>${esc(String(n.texto||'').slice(0,260))}${String(n.texto||'').length>260?'…':''}</p>${(n.arquivos||[]).length?`<span class="clip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11.5 12.5 20a5.5 5.5 0 0 1-7.8-7.8l9-9a3.7 3.7 0 0 1 5.2 5.2l-9 9a1.8 1.8 0 0 1-2.6-2.6l8.3-8.3"/></svg>${n.arquivos.length===1?'1 PDF':n.arquivos.length+' PDFs'}</span>`:''}${n.editadoPor?`<small class="mute">Editada por ${esc(N(n.editadoPor))} em ${esc(dtBR(n.editadoEm))}</small>`:''}</button>`).join('')}</div>`
    :`<div class="card empty">${q?'Nada encontrado.':'Guarde aqui o contrato, contatos da imobiliária e do síndico, senha do Wi-Fi, medidas dos cômodos…'}</div>`;
 }
 function render(){
@@ -1002,9 +1071,22 @@ function formNota(n){
   sheet(n.id?'Editar nota':'Nova nota',
     autoria(n)+fld('Título',inp('titulo',n.titulo,'required maxlength="80" placeholder="Ex.: Contrato de aluguel"'))+
     fld('Texto',`<textarea name="texto" rows="9" maxlength="20000">${esc(n.texto||'')}</textarea>`)+
+    arqCampo(n)+
     `<label class="ck"><input type="checkbox" name="fixa"${n.fixa?' checked':''}> Fixar no topo</label>`,
-    f=>put('notas',n.id||newId(),{...strip(n),titulo:f.titulo.trim(),texto:f.texto||'',fixa:!!f.fixa,atualizado:Date.now(),criado:n.criado||Date.now()}),
-    n.id?()=>apagar('notas',n,'Nota'):null);
+    async f=>{const id=notaArq?notaArq.id:(n.id||newId());const r=await arqSalvar();if(r===null)return false;
+      const dados={...strip(n),titulo:f.titulo.trim(),texto:f.texto||'',fixa:!!f.fixa,atualizado:Date.now(),criado:n.criado||Date.now()};
+      if(r)dados.arquivos=r.lista;
+      const ok=await put('notas',id,dados);
+      if(!ok){if(r)await apagarArqs(r.enviados.map(x=>x.path));return false}
+      if(r)await apagarArqs(r.tirar);notaArq=null;return true},
+    n.id?()=>apagarNota(n):null);
+  rArqs();
+}
+/* apagar a nota: os PDFs só somem do armazenamento se ninguém desfizer em 8 segundos */
+async function apagarNota(n){
+  await apagar('notas',n,'Nota');
+  const paths=(n.arquivos||[]).map(x=>x.path);
+  if(paths.length)setTimeout(()=>{if(!S.notas.some(x=>x.id===n.id))apagarArqs(paths)},8000);
 }
 function formCompra(c){
   sheet('Editar item',autoria(c)+fld('Item',inp('nome',c.nome,'required maxlength="60"'))+`<div class="row2">${fld('Quantidade',inp('qtd',c.qtd,'maxlength="12"'))}${fld('Preço estimado (R$)',inp('preco',fmtNum(c.preco),'inputmode="decimal" placeholder="0,00"'))}</div>`+fld('Categoria',sel('cat',CAT_C,c.cat))+fld('Observação',inp('obs',c.obs,'maxlength="80" placeholder="Ex.: marca, tamanho"')),
@@ -1145,6 +1227,10 @@ document.addEventListener('click',async e=>{
   const b=e.target.closest('[data-act]');if(!b)return;
   const id=b.dataset.id,a=b.dataset.act;
   if(a==='fechar')return fechar();
+  if(a==='arqBaixar'&&notaArq){const x=notaArq.lista[+b.dataset.i];return x&&baixarArq(x.path,x.nome)}
+  if(a==='arqTira'&&notaArq){const x=notaArq.lista[+b.dataset.i];x&&notaArq.tira.add(x.path);return rArqs()}
+  if(a==='arqVolta'&&notaArq){const x=notaArq.lista[+b.dataset.i];x&&notaArq.tira.delete(x.path);return rArqs()}
+  if(a==='arqNovoTira'&&notaArq){notaArq.novos.splice(+b.dataset.i,1);return rArqs()}
   if(a==='sheetDel'){const f=sheetDelete;fechar();f&&await f();return}
   if(a==='ajustes')return formAjustes();
   if(a==='sou'){eu=b.dataset.p;try{localStorage.setItem('ap72-eu',eu)}catch(x){}return render()}
@@ -1220,6 +1306,7 @@ document.addEventListener('submit',e=>{
 });
 $('#toastB').addEventListener('click',async()=>{const f=undoFn;$('#toast').hidden=true;undoFn=null;f&&await f()});
 $('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet')fechar()});
+$('#shF').addEventListener('change',e=>{if(e.target.id==='arqIn'){arqEscolhidos([...e.target.files]);e.target.value=''}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sheet').hidden)fechar()});
 $('#shF').addEventListener('submit',async e=>{e.preventDefault();if(!sheetSave)return;
   const fd=new FormData(e.target),o={};for(const[k,v]of fd)if(!(v instanceof File))o[k]=v;
