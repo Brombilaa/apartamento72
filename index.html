@@ -950,8 +950,8 @@ function saldoDetalhe(){
   const l=S.gastos.filter(noSaldo).map(g=>({g,e:efeitoSaldo(g)})).filter(x=>Math.abs(x.e)>=0.005)
     .sort((x,y)=>String(x.g.data||'').localeCompare(String(y.g.data||''))||String(x.g.criadoEm||'').localeCompare(String(y.g.criadoEm||'')));
   let run=0,ini=0,quite=null;l.forEach((x,i)=>{run+=x.e;if(Math.abs(run)<0.01){ini=i+1;quite=x.g.data}});
-  const vis=l.slice(ini),futN=futuroSaldo().filter(g=>Math.abs(efeitoSaldo(g))>=0.005).length;
-  const futTxt=futN?`<p class="mute" style="margin:10px 0 0">${futN} ${futN===1?'parcela dos próximos meses ainda não entra':'parcelas dos próximos meses ainda não entram'}. Cada uma passa a contar no mês em que cai.</p>`:'';
+  const vis=l.slice(ini);
+  const futTxt='';
   if(!s.v){sheet('Saldo entre vocês',`<div class="card sd-ok"><b>Vocês estão quites em ${esc(nomeMes(mesAtual()).split(' ')[0])}.</b><p class="mute">Ninguém deve nada para ninguém${quite?' desde '+esc(dataBR(quite)):''}. Quando um de vocês pagar algo dividido, ele aparece aqui.</p>${futTxt}</div>`);
     $('#shF [data-act=fechar]').textContent='Fechar';return}
   const dev=s.dev,cred=dev==='a'?'b':'a',sg=dev==='b'?1:-1; /* sg: converte para "aumenta o que o devedor deve" */
