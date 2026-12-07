@@ -235,8 +235,7 @@
     '#ap72-login label{display:grid;gap:4px;font-size:14px;font-weight:600}' +
     '#ap72-login input{padding:12px 14px;border-radius:12px;border:1px solid var(--line,#e1e6f0);background:var(--bg,#f3f5fa);font-size:16px}' +
     '#ap72-login button{padding:13px;border:0;border-radius:12px;background:var(--blueBg,#17382a);color:var(--on,#fff);font-weight:700;font-size:16px;cursor:pointer}' +
-    '#ap72-login button:disabled{opacity:.6}#ap72-login .er{color:var(--bad,#b8321c);min-height:1.2em}' +
-    '#ap72-sair{display:block;margin:24px auto 8px;padding:8px 14px;border:0;background:none;color:var(--mute,#5a6681);font:inherit;font-size:13px;text-decoration:underline;cursor:pointer}';
+    '#ap72-login button:disabled{opacity:.6}#ap72-login .er{color:var(--bad,#b8321c);min-height:1.2em}';
 
   function estilo() {
     if (document.getElementById('ap72-login-css')) return;
@@ -270,14 +269,16 @@
       });
     });
   }
+  /* Sair da conta fica nos Ajustes do app (botão [data-act=sair]); aqui só expomos o necessário */
   function botaoSair() {
-    quandoPronto(function () {
-      if (document.getElementById('ap72-sair')) return;
-      estilo();
-      var b = document.createElement('button'); b.id = 'ap72-sair'; b.type = 'button';
-      b.textContent = 'Sair da conta' + (user && user.email ? ' (' + user.email + ')' : '');
-      b.addEventListener('click', function () { sb.auth.signOut().then(function () { try { localStorage.removeItem('ap72-pessoa'); localStorage.removeItem('ap72-eu'); } catch (e) {} location.reload(); }); });
-      var alvo = document.querySelector('main') || document.body; alvo.appendChild(b);
+    window.ap72Auth = {
+      email: (user && user.email) || '',
+      sair: function () { return sb.auth.signOut().then(function () { try { localStorage.removeItem('ap72-pessoa'); localStorage.removeItem('ap72-eu'); } catch (e) {} location.reload(); }); }
+    };
+    if (window.ap72AuthLig) return;
+    window.ap72AuthLig = true;
+    document.addEventListener('click', function (e) {
+      if (e.target.closest && e.target.closest('[data-act=sair]') && window.ap72Auth) window.ap72Auth.sair();
     });
   }
 
