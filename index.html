@@ -362,8 +362,9 @@ input:hover:not(:focus),select:hover:not(:focus),textarea:hover:not(:focus){bord
   <section class="view" id="v-contas" hidden>
     <div class="top"><h2>Contas fixas</h2><button class="btn sm ghost" data-act="ics">Avisos no celular</button><button class="btn" data-act="novaConta">Nova conta</button></div>
     <div class="subtabs" role="tablist" aria-label="Tipos de conta fixa">
-      <button class="subtab" role="tab" data-act="ksub" data-sub="casa">Contas da casa</button>
-      <button class="subtab" role="tab" data-act="ksub" data-sub="casal">Contas do casal</button>
+      <button class="subtab" role="tab" data-act="ksub" data-sub="casa">Da casa</button>
+      <button class="subtab" role="tab" data-act="ksub" data-sub="casal">Do casal</button>
+      <button class="subtab" role="tab" data-act="ksub" data-sub="credito">Parcelados</button>
     </div>
     <div id="cBox"></div>
   </section>
@@ -445,7 +446,7 @@ const COLS=['compras','gastos','contas','tarefas','metas','notas','datas','enxov
 const S={};COLS.forEach(c=>S[c]=[]);
 let cfg={a:'Léo',b:'Vitória',pa:50},orc={},hist={};
 let fxAberto=false;try{fxAberto=localStorage.getItem('ap72-fx')==='1'}catch(e){}
-let db=null,dl=null,eu=null,gMes=mesAtual(),aMes=mesAtual(),aDia=hoje(),sub='tarefas',csub='lista',ksub='casa',sheetSave=null,sheetDelete=null,undoFn=null,toastTimer=0,catSel='Mercado',ultimoBackup=null;
+let db=null,dl=null,eu=null,gMes=mesAtual(),aMes=mesAtual(),aDia=hoje(),sub='tarefas',csub='lista',ksub='casa',prevN=3,sheetSave=null,sheetDelete=null,undoFn=null,toastTimer=0,catSel='Mercado',ultimoBackup=null;
 try{eu=localStorage.getItem('ap72-eu')}catch(e){}
 const N=p=>p==='a'?cfg.a:p==='b'?cfg.b:p==='rodizio'?'Revezando':'Os dois';
 const pa=()=>Math.min(100,Math.max(0,+cfg.pa||0))/100;
@@ -492,6 +493,9 @@ function toast(t,undo){
   $('#toastT').textContent=t;undoFn=undo||null;$('#toastB').hidden=!undo;$('#toast').hidden=false;
   clearTimeout(toastTimer);toastTimer=setTimeout(()=>{$('#toast').hidden=true;undoFn=null},6000);
 }
+/* parcelas: 1x a 12x na lista, ou digitar mais */
+const parcFld=v=>{v=+v||1;const mais=v>12;return fld('Parcelas',`<select name="parc" data-parc>${Array.from({length:12},(_,i)=>`<option value="${i+1}"${!mais&&v===i+1?' selected':''}>${i+1===1?'À vista (1x)':(i+1)+'x'}</option>`).join('')}<option value="mais"${mais?' selected':''}>Mais de 12x (digitar)</option></select><input name="parcN" type="number" min="13" max="120" inputmode="numeric" placeholder="Quantas parcelas? Ex.: 18" value="${mais?v:''}" style="margin-top:8px"${mais?'':' hidden'}>`)};
+const lerParc=f=>Math.min(120,Math.max(1,f.parc==='mais'?parseInt(f.parcN)||1:parseInt(f.parc)||1));
 const fld=(l,inner)=>`<label class="f"><span>${l}</span>${inner}</label>`;
 const inp=(n,v,a='')=>`<input name="${n}" value="${esc(v??'')}" ${a}>`;
 const sel=(n,opts,v,a='')=>`<select name="${n}" ${a}>${opts.map(o=>{const[k,l]=Array.isArray(o)?o:[o,o];return`<option value="${esc(k)}"${k==v?' selected':''}>${esc(l)}</option>`}).join('')}</select>`;
@@ -662,6 +666,7 @@ function rContas(){
     return`<div class="card" style="margin-bottom:12px"><div class="mv"><span>Previsto por mês: <b>${brl(tot)}</b></span><span>Pago em ${mn}: <b>${brl(pg)}</b></span></div><div class="bar"><i style="width:${tot?Math.min(100,pg/tot*100):0}%"></i></div></div>`};
   $$('#v-contas .subtab').forEach(b=>b.setAttribute('aria-selected',b.dataset.sub===ksub?'true':'false'));
   let h='';
+  if(ksub==='credito'){$('#cBox').innerHTML=telaCredito();return}
   if(ksub==='casa'){const casa=S.contas.filter(c=>!donoC(c)).sort(ord);
     h=casa.length?resumo(casa)+`<div class="list">${casa.map(contaRow).join('')}</div><p class="mute">Ao pagar uma conta da casa, ela entra nos gastos do mês e no saldo entre vocês. Toque no nome para ver o histórico mês a mês.</p>`
       :'<div class="card empty">Nenhuma conta da casa ainda. Comece pelo aluguel, condomínio, luz, água, gás e internet.</div>';
@@ -673,6 +678,28 @@ function rContas(){
         :`<div class="card empty">${minha?'Você ainda não tem contas fixas pessoais. Ex.: celular, academia, streaming, faculdade.':esc(N(p))+' ainda não cadastrou contas fixas pessoais.'}</div>`);}
   }
   $('#cBox').innerHTML=h;
+}
+/* parcelamentos: gastos lançados em 2x ou mais (mesmo grupo) */
+function parcelamentos(){const g={};for(const x of S.gastos)if(x.grupo&&x.nParcelas>1)(g[x.grupo]=g[x.grupo]||[]).push(x);
+  const m=mesAtual();
+  return Object.values(g).map(l=>{l.sort((a,b)=>(a.parcela||0)-(b.parcela||0));
+    const fut=l.filter(x=>String(x.data||'').slice(0,7)>=m),prox=fut[0];
+    return{l,fut,prox,desc:l[0].desc,n:l[0].nParcelas,por:l[0].por,div:l[0].div,forma:l[0].forma,
+      resta:fut.reduce((a,x)=>a+(+x.valor||0),0),ult:String(l[l.length-1].data||'').slice(0,7)}})
+   .filter(x=>x.fut.length).sort((a,b)=>String(a.prox.data).localeCompare(b.prox.data));
+}
+function telaCredito(){
+  const m=mesAtual(),meses=Array.from({length:prevN},(_,i)=>addMes(m,i));
+  const fixas=S.contas.reduce((a,c)=>a+(+c.valor||0),0);
+  const parcMes=k=>S.gastos.filter(x=>x.grupo&&x.nParcelas>1&&String(x.data||'').startsWith(k)).reduce((a,x)=>a+(+x.valor||0),0);
+  const rows=meses.map(k=>({k,f:fixas,p:parcMes(k)})),mx=Math.max(1,...rows.map(r=>r.f+r.p)),tot=rows.reduce((a,r)=>a+r.f+r.p,0);
+  const pl=parcelamentos();
+  return`<div class="card" style="margin-bottom:12px"><b style="display:block;margin-bottom:8px">Previsão de gastos fixos</b><div class="seg" style="margin-bottom:12px">${[3,6].map(n=>`<label data-act="prevN" data-n="${n}"><input type="radio" name="prevN" value="${n}"${n===prevN?' checked':''}><span>${n} meses</span></label>`).join('')}</div>`+
+    `<div class="hist">${rows.map(r=>`<div class="r"><span>${esc(mesCurto(r.k))}/${r.k.slice(2,4)}</span><div class="bar"><i style="width:${(r.f+r.p)/mx*100}%"></i></div><span class="val">${brl(r.f+r.p)}</span></div>`).join('')}</div>`+
+    `<p class="mute" style="margin:8px 0 0">Total em ${prevN} meses: <b>${brl(tot)}</b>. Soma todas as contas fixas (da casa e do casal, ${brl(fixas)} por mês) com as parcelas de cada mês.</p></div>`+
+    `<div class="top" style="margin:16px 0 8px"><h3 style="margin:0;flex:1">Parcelamentos em andamento</h3><button class="btn sm" data-act="novoParc">Novo parcelamento</button></div>`+
+    (pl.length?`<div class="list">${pl.map(x=>{const pagas=x.n-x.fut.length;return`<div class="item"><button class="main" data-act="editGasto" data-id="${esc(x.prox.id)}"><b>${esc(x.desc)}</b><small>${pagas} de ${x.n} parcelas pagas · termina em ${esc(mesCurto(x.ult))}/${x.ult.slice(2,4)} · ${esc(N(x.por))}${x.forma?' · '+esc(x.forma):''} · ${esc(DIV[x.div]||'')}</small><small>Falta: ${brl(x.resta)}</small></button><div class="end"><span class="val">${brl(x.prox.valor)}</span><span class="pill">por mês</span></div></div>`}).join('')}</div><p class="mute">Os parcelamentos são gastos lançados em 2x ou mais. Cada parcela cai no seu mês em Gastos. Toque para editar ou apagar todas as parcelas.</p>`
+     :'<div class="card empty">Nenhum parcelamento em andamento. Use “Novo parcelamento” para lançar compras no crédito em várias vezes, como a geladeira em 10x.</div>');
 }
 function rAgenda(){
   $('#aMesL').textContent=cap(nomeMes(aMes));
@@ -737,21 +764,21 @@ function render(){
 }
 
 /* ---------- formulários ---------- */
-function formGasto(g){
+function formGasto(g,parcIni){
   const novo=!g;
-  g=g||{data:hoje(),por:eu||'a',div:'meio',cat:'Mercado',forma:'Pix'};
+  g=g||(parcIni?{data:hoje(),por:eu||'a',div:'meio',cat:'Casa',forma:'Crédito'}:{data:hoje(),por:eu||'a',div:'meio',cat:'Mercado',forma:'Pix'});
   const p=Math.round(pa()*100),acerto=g.tipo==='acerto';
-  sheet(g.id?(acerto?'Acerto de contas':g.nParcelas>1?`Editar parcela ${g.parcela}/${g.nParcelas}`:'Editar gasto'):(acerto?'Acerto de contas':'Novo gasto'),
-    autoria(g)+fld('Descrição',inp('desc',g.desc,'required maxlength="80" placeholder="Ex.: Mercado do mês"'))+
+  sheet(parcIni?'Novo parcelamento':g.id?(acerto?'Acerto de contas':g.nParcelas>1?`Editar parcela ${g.parcela}/${g.nParcelas}`:'Editar gasto'):(acerto?'Acerto de contas':'Novo gasto'),
+    autoria(g)+fld('Descrição',inp('desc',g.desc,'required maxlength="80" placeholder="'+(parcIni?'Ex.: Geladeira em 10x':'Ex.: Mercado do mês')+'"'))+
     `<div class="row2">${fld(novo?'Valor total (R$)':'Valor (R$)',inp('valor',fmtNum(g.valor),'required inputmode="decimal" placeholder="0,00"'))}${fld(novo?'Data (1ª parcela)':'Data',inp('data',g.data,'type="date" required'))}</div>`+
     (acerto?'':`<div class="row2">${fld('Categoria',sel('cat',CAT_G,g.cat))}${fld('Forma de pagamento',sel('forma',FORMAS,g.forma||''))}</div>`)+
-    (novo?fld('Parcelas',inp('parc','1','type="number" min="1" max="48"'))+'<p class="mute" style="margin-top:-6px">Em 2x ou mais, cada parcela cai no seu mês, com o valor dividido.</p>':'')+
+    (novo?parcFld(parcIni||1)+'<p class="mute" style="margin-top:-6px">Em 2x ou mais, cada parcela cai no seu mês, com o valor dividido.</p>':'')+
     (g.nParcelas>1?'<p class="mute">Esta mudança vale só para esta parcela.</p>':'')+
     fld('Quem pagou',quem('por',g.por))+
     (acerto?'':fld('Como dividir',sel('div',[['meio',`Dividido (${N('a')} ${p}%, ${N('b')} ${100-p}%)`],['pessoal','Só de quem pagou (gasto pessoal)'],['outro','Todo do outro (pagou pelo outro)']],g.div))),
     async f=>{const v=num(f.valor);if(v<=0){toast('Informe um valor maior que zero.');return false}
       const base={...strip(g),desc:f.desc.trim(),cat:f.cat||g.cat||'Outros',forma:f.forma||g.forma||'',por:f.por||'a',div:f.div||g.div};
-      const n=novo?Math.min(48,Math.max(1,parseInt(f.parc)||1)):1;
+      const n=novo?lerParc(f):1;
       if(n===1)return put('gastos',g.id||newId(),{...base,valor:v,data:f.data,criado:g.criado||Date.now()});
       const grupo=newId(),cada=Math.floor(v/n*100)/100,ym=f.data.slice(0,7),dia=+f.data.slice(8,10);
       for(let i=0;i<n;i++){const m=addMes(ym,i),val=i===n-1?Math.round((v-cada*(n-1))*100)/100:cada;
@@ -867,11 +894,11 @@ function formEnx(x){
 function formComprado(x){
   sheet('Comprado: '+x.nome,
     `<div class="row2">${fld('Valor pago (R$)',inp('valor',fmtNum(x.preco),'required inputmode="decimal"'))}${fld('Forma de pagamento',sel('forma',FORMAS,'Pix'))}</div>`+
-    fld('Parcelas',inp('parc','1','type="number" min="1" max="48"'))+fld('Quem pagou',quem('por',eu||'a'))+fld('Como dividir',sel('div',[['meio','Dividido entre os dois'],['pessoal','Só de quem pagou']],'meio'))+
+    parcFld(1)+fld('Quem pagou',quem('por',eu||'a'))+fld('Como dividir',sel('div',[['meio','Dividido entre os dois'],['pessoal','Só de quem pagou']],'meio'))+
     '<label class="ck"><input type="checkbox" name="lancar" checked> Lançar nos gastos</label>',
     async f=>{const v=num(f.valor);let gid='';
       if(f.lancar){if(v<=0){toast('Informe um valor maior que zero.');return false}
-        const n=Math.min(48,Math.max(1,parseInt(f.parc)||1)),base={desc:x.nome,cat:'Casa',forma:f.forma,por:f.por||'a',div:f.div,enxId:x.id};
+        const n=lerParc(f),base={desc:x.nome,cat:'Casa',forma:f.forma,por:f.por||'a',div:f.div,enxId:x.id};
         if(n===1){gid=newId();if(!await put('gastos',gid,{...base,valor:v,data:hoje(),criado:Date.now()}))return false}
         else{const grupo=newId(),cada=Math.floor(v/n*100)/100,ym=mesAtual(),dia=new Date().getDate();gid=grupo+'-1';
           for(let i=0;i<n;i++){const m=addMes(ym,i);if(!await put('gastos',grupo+'-'+(i+1),{...base,valor:i===n-1?Math.round((v-cada*(n-1))*100)/100:cada,data:m+'-'+pad(Math.min(dia,diasNoMes(m))),grupo,parcela:i+1,nParcelas:n,criado:Date.now()}))return false}}}
@@ -981,7 +1008,9 @@ document.addEventListener('click',async e=>{
   if(a==='orcamento')return formOrcamento();
   if(a==='acertar')return formAcerto();
   if(a==='ksub'){ksub=b.dataset.sub;return rContas()}
-  if(a==='novaConta')return formConta(null,b.dataset.dono||(ksub==='casal'?eu:''));
+  if(a==='prevN'){prevN=+b.dataset.n||3;return rContas()}
+  if(a==='novoParc')return formGasto(null,2);
+  if(a==='novaConta')return ksub==='credito'?formGasto(null,2):formConta(null,b.dataset.dono||(ksub==='casal'?eu:''));
   if(a==='editConta')return formConta(find('contas',id));
   if(a==='pagar')return formPagar(find('contas',id));
   if(a==='despagar')return despagar(find('contas',id));
@@ -1031,6 +1060,7 @@ document.addEventListener('click',async e=>{
   if(a==='json')return baixar('apartamento72-copia-'+hoje()+'.json',JSON.stringify(tudo(),null,1));
 });
 document.addEventListener('change',e=>{
+  if(e.target.matches&&e.target.matches('select[data-parc]')){const i=e.target.form&&e.target.form.querySelector('[name=parcN]');if(i){i.hidden=e.target.value!=='mais';if(!i.hidden)i.focus()}return}
   if(e.target.id==='restaurar'&&e.target.files[0]){restaurar(e.target.files[0]);return}
   if(e.target.classList.contains('obs')){const el=e.target,k=+el.dataset.k,v=el.value.trim();salvarComodo(el.dataset.id,r=>{if(!r.itens[k]||r.itens[k].obs===v)return null;r.itens[k].obs=v;return r})}
 });
