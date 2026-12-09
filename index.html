@@ -904,7 +904,7 @@ function rTarefas(){
   const l=[...S.tarefas].sort((a,b)=>feita(a)-feita(b)||(a.criado||0)-(b.criado||0));
   const m=mesAtual(),pl={a:0,b:0};S.tarefas.forEach(t=>(t.hist||[]).forEach(x=>{if(String(x.data).startsWith(m)&&pl[x.por]!=null)pl[x.por]++}));
   $('#tBox').innerHTML=(pl.a+pl.b?`<div class="card placar"><span class="mute" style="margin:0">Placar de ${esc(nomeMes(m).split(' ')[0])}</span><div><b>${esc(N('a'))}</b> <span class="pn">${pl.a}</span> × <span class="pn">${pl.b}</span> <b>${esc(N('b'))}</b></div></div>`:'')+
-  (l.length?`<div class="list">${l.map(t=>{const f=feita(t),r=responsavel(t);return`<div class="item${f?' done':''}"><button class="chk${f?' on':''}" data-act="togTarefa" data-id="${esc(t.id)}" aria-label="${f?'Desmarcar':'Concluir'} ${esc(t.titulo)}">${f?'✓':''}</button><div class="main"><b>${esc(t.titulo)}</b><small>${t.quem==='rodizio'?'Revezando · vez de '+esc(N(r)):esc(N(t.quem))} · ${esc(FREQ[t.freq]||'')}${t.feitoEm?' · feita '+esc(dataBR(t.feitoEm))+(t.feitoPor?' por '+esc(N(t.feitoPor)):''):''}</small></div><button class="x" data-act="delTarefa" data-id="${esc(t.id)}" aria-label="Apagar">×</button></div>`}).join('')}</div>`
+  (l.length?`<div class="list">${l.map(t=>{const f=feita(t),r=responsavel(t);return`<div class="item${f?' done':''}"><button class="chk${f?' on':''}" data-act="togTarefa" data-id="${esc(t.id)}" aria-label="${f?'Desmarcar':'Concluir'} ${esc(t.titulo)}">${f?'✓':''}</button><button class="main" data-act="editTarefa" data-id="${esc(t.id)}" aria-label="Editar ${esc(t.titulo)}"><b>${esc(t.titulo)}</b><small>${t.quem==='rodizio'?'Revezando · vez de '+esc(N(r)):esc(N(t.quem))} · ${esc(FREQ[t.freq]||'')}${t.feitoEm?' · feita '+esc(dataBR(t.feitoEm))+(t.feitoPor?' por '+esc(N(t.feitoPor)):''):''}</small></button><button class="x" data-act="delTarefa" data-id="${esc(t.id)}" aria-label="Apagar">×</button></div>`}).join('')}</div>`
    +(l.some(t=>t.freq==='uma'&&feita(t))?'<div class="acts"><button class="btn sm ghost" data-act="limparTarefas">Limpar concluídas</button></div>':'')
    :'<div class="card empty">Nenhuma tarefa ainda. As tarefas que repetem voltam sozinhas, e no modo “Revezando” a vez passa para o outro a cada vez que alguém conclui.</div>');
 }
@@ -1133,6 +1133,16 @@ function formData(x){
     f=>put('datas',x.id||newId(),{...strip(x),titulo:f.titulo.trim(),data:f.data,anual:!!f.anual,obs:(f.obs||'').trim(),criado:x.criado||Date.now()}),
     x.id?()=>apagar('datas',x,'Data'):null);
 }
+function formTarefa(t){
+  const q=['ambos','a','b','rodizio'].map(p=>[p,N(p)]);
+  sheet('Editar tarefa',
+    autoria(t)+fld('Tarefa',inp('titulo',t.titulo,'required maxlength="80"'))+
+    `<div class="row2">${fld('Quem faz',sel('quem',q,t.quem||'ambos'))}${fld('Frequência',sel('freq',Object.entries(FREQ).map(([k,v])=>[k,v[0].toUpperCase()+v.slice(1)]),t.freq||'uma'))}</div>`,
+    f=>{const titulo=f.titulo.trim();if(!titulo){toast('Dê um nome à tarefa.');return false}
+      const extra=f.quem==='rodizio'&&t.quem!=='rodizio'?{vez:eu||'a'}:{};
+      return put('tarefas',t.id,{...strip(t),titulo,quem:f.quem,freq:f.freq,...extra})},
+    ()=>apagar('tarefas',t,'Tarefa'));
+}
 function formEnx(x){
   x=x||{comodo:'Cozinha',prioridade:'media'};
   sheet(x.id?'Editar item da mudança':'Novo item da mudança',
@@ -1310,6 +1320,7 @@ document.addEventListener('click',async e=>{
     if(f){const ult=h[h.length-1];if(ult&&ult.data===t.feitoEm)h.pop();return put('tarefas',id,{...strip(t),feitoEm:'',feitoPor:'',hist:h,vez:t.vezAnt||t.vez||''})}
     const por=eu||(t.quem==='rodizio'?responsavel(t):t.quem==='b'?'b':'a');h.push({por,data:hoje()});
     return put('tarefas',id,{...strip(t),feitoEm:hoje(),feitoPor:por,hist:h.slice(-60),...(t.quem==='rodizio'?{vezAnt:responsavel(t),vez:outro(por)}:{})})}
+  if(a==='editTarefa')return formTarefa(find('tarefas',id));
   if(a==='delTarefa')return apagar('tarefas',find('tarefas',id),'Tarefa');
   if(a==='limparTarefas')return apagarVarios('tarefas',S.tarefas.filter(t=>t.freq==='uma'&&feita(t)),'Tarefas concluídas removidas');
   if(a==='novoEnx')return formEnx();
