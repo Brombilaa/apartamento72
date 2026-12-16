@@ -19,9 +19,8 @@
 <script src="/supabase-db.js"></script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}))</script>
 <!-- /ap72:vercel -->
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="preload" href="/fonts/jakarta-latin.woff2" as="font" type="font/woff2" crossorigin>
+<style>@font-face{font-family:"Plus Jakarta Sans";font-style:normal;font-weight:400 800;font-display:swap;src:url(/fonts/jakarta-latin.woff2) format("woff2"),url(https://fonts.gstatic.com/s/plusjakartasans/v12/LDIoaomQNQcsA88c7O9yZ4KMCoOg4Ko20yw.woff2) format("woff2")}</style>
 <style>
 /* VOICE: caseiro, calmo e útil; um app de casa para dois
    IDEA: a placa esmaltada da porta do apartamento 72, sobre azulejo azul
@@ -400,6 +399,65 @@ body #ap72-sair{color:var(--mute)}
 .sd-l span{min-width:0}.sd-l b{white-space:nowrap;flex-shrink:0}.sd-tot{font-weight:800;font-size:17px}
 .sd-mais{color:var(--bad)}.sd-menos{color:var(--ok)}
 </style>
+<style id="refino">
+/* REFINO VISUAL (dez/2026): só aparência; abas, fluxo e dados iguais.
+   1 fonte local · 2 topo com menos estampa · 3 verde nas ações, dourado só em detalhes
+   4 números · 5 listas · 6 barra de baixo · 7 estados vazios */
+:root{--tgBg:color-mix(in srgb,var(--blue) 10%,transparent);--tgInk:color-mix(in srgb,var(--blue) 80%,var(--ink))}
+/* 2. topo: estampa mais suave no cabeçalho; cartão do saldo liso */
+header{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='56'%3E%3Cg fill='none' stroke='%23fff' stroke-opacity='.035' stroke-width='1.5'%3E%3Crect x='1' y='1' width='54' height='54'/%3E%3Ccircle cx='28' cy='28' r='12'/%3E%3Cpath d='M28 1v15M28 40v15M1 28h15M40 28h15M1 1l13 13M55 1L42 14M1 55l13-13M55 55L42 42'/%3E%3C/g%3E%3C/svg%3E"),radial-gradient(120% 160% at 0 0,var(--blueHi),var(--blueBg) 62%)}
+.hero{background:radial-gradient(110% 130% at 100% 0,rgba(255,255,255,.12),transparent 55%),linear-gradient(150deg,var(--blueHi),var(--blueBg) 70%)}
+.hero::after{display:none}
+.hero .lbl{opacity:.78;font-weight:500}
+.sd-ver{background:rgba(255,255,255,.1);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)}
+/* 3. uma cor de destaque: botão do saldo em bege/verde, sem dourado */
+.hero .btn{background:#f6efdc;color:#17382a;box-shadow:inset 0 1px 0 #fff,0 8px 20px -8px rgba(0,0,0,.45)}
+@media(hover:hover) and (pointer:fine){.hero .btn:hover{filter:none;background:#fffaf0;box-shadow:inset 0 1px 0 #fff,0 14px 26px -10px rgba(0,0,0,.5)}}
+.cats .bar i,.bar i{background:linear-gradient(90deg,color-mix(in srgb,var(--blue) 60%,var(--card)),var(--blue))}
+.bar i.over{background:linear-gradient(90deg,color-mix(in srgb,var(--bad) 70%,#fff),var(--bad))}
+.mh .val{color:var(--blue)}
+/* 4. números: R$ menor, centavos leves, algarismos alinhados */
+.big,.stat .n,.val,.pn{font-variant-numeric:tabular-nums}
+.cur{font-size:.52em;font-weight:700;opacity:.72;margin-right:.18em;vertical-align:.62em;letter-spacing:0}
+.cts{font-size:.6em;font-weight:600;opacity:.6;letter-spacing:0}
+.hero .big{line-height:1}
+.stat .n{font-weight:800}
+.stat[data-go] .n{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.stat[data-go] .n::after{content:"";flex:none;width:22px;height:22px;background:var(--blue);opacity:.75;-webkit-mask:var(--ic) center/contain no-repeat;mask:var(--ic) center/contain no-repeat}
+.stat[data-go=gastos]{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round'%3E%3Crect x='3' y='6' width='18' height='13' rx='2'/%3E%3Cpath d='M3 10h18M7 15h4'/%3E%3C/svg%3E")}
+.stat[data-go=compras]{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4h2l2.4 11h10.2L20 7H6.2'/%3E%3Ccircle cx='9' cy='19.5' r='1.5'/%3E%3Ccircle cx='17' cy='19.5' r='1.5'/%3E%3C/svg%3E")}
+.stat[data-go=casa]{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 11l3 3 8-8'/%3E%3Cpath d='M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9'/%3E%3C/svg%3E")}
+/* 5. listas: caixinha visível, × discreto, etiquetas */
+.chk{border-color:color-mix(in srgb,var(--ink) 30%,var(--line));background:color-mix(in srgb,var(--card2) 60%,transparent)}
+.chk.on{background:var(--ok);border-color:var(--ok);color:var(--on)}
+.x{color:color-mix(in srgb,var(--mute) 65%,transparent);font-size:20px;font-weight:400}
+.item{border-top-color:color-mix(in srgb,var(--line) 70%,transparent)}
+.tgs{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px!important}
+.tg{display:inline-flex;align-items:center;font-size:12.5px;font-weight:600;line-height:1;padding:5px 9px;border-radius:99px;background:var(--tgBg);color:var(--tgInk)}
+.tgx{font-size:13px;color:var(--mute)}
+.done .tg{opacity:.6}
+.pill{font-weight:650;letter-spacing:.005em}
+/* 6. barra de baixo: ícones mais finos, ativa em destaque, outras mais apagadas */
+nav a svg{stroke-width:1.75}
+nav a{color:color-mix(in srgb,var(--mute) 85%,transparent)}
+nav a[aria-current=page]{color:var(--blue);font-weight:750}
+nav a[aria-current=page] svg{stroke-width:2.2}
+@media(max-width:899px){
+nav a{font-size:10px;font-weight:550;letter-spacing:-.015em}
+nav a[aria-current=page]{font-size:11px;background:color-mix(in srgb,var(--blue) 12%,transparent);box-shadow:none}
+nav a[aria-current=page]::after{content:"";position:absolute;bottom:3px;width:4px;height:4px;border-radius:9px;background:var(--sun)}
+nav a{position:relative;padding:8px 0 10px}}
+/* 7. estados vazios: ícone, frase e link como botão */
+.card.empty{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;border-style:solid;border-color:color-mix(in srgb,var(--line) 80%,transparent);background:color-mix(in srgb,var(--card) 55%,transparent);padding:26px 22px;color:var(--mute);font-size:15px;line-height:1.5}
+.card.empty::before{content:"";width:44px;height:44px;border-radius:14px;flex:none;background:var(--tgBg);
+box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--blue) 14%,transparent);
+-webkit-mask:none}
+.card.empty{position:relative}
+.card.empty::after{content:"";position:absolute;top:37px;left:50%;width:22px;height:22px;margin-left:-11px;background:var(--blue);opacity:.85;
+-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3l1.8 4.6L18.5 9l-4.7 1.4L12 15l-1.8-4.6L5.5 9l4.7-1.4z'/%3E%3Cpath d='M18 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z'/%3E%3C/svg%3E") center/contain no-repeat;
+mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3l1.8 4.6L18.5 9l-4.7 1.4L12 15l-1.8-4.6L5.5 9l4.7-1.4z'/%3E%3Cpath d='M18 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z'/%3E%3C/svg%3E") center/contain no-repeat}
+.card.empty a{display:inline-flex;align-items:center;min-height:34px;padding:0 12px;margin:0 2px;border-radius:10px;background:var(--soft);color:var(--blue);text-decoration:none;font-weight:700;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--blue) 12%,transparent)}
+</style>
 </head>
 <body>
 <header><div class="hd">
@@ -521,6 +579,8 @@ body #ap72-sair{color:var(--mute)}
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const brl=v=>(+v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+/* valor em destaque: R$ menor e centavos mais leves (só visual) */
+const brlG=v=>{const t=brl(v),m=t.match(/^(-?)R\$\s?(.*?)(,\d{2})$/);return m?`${m[1]}<span class="cur">R$</span>${m[2]}<span class="cts">${m[3]}</span>`:esc(t)};
 const pad=n=>String(n).padStart(2,'0');
 const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const hoje=()=>ymd(new Date());
@@ -740,9 +800,9 @@ function rInicio(){
   $('#inicioBox').innerHTML=
    (!eu&&!window.ap72Auth?`<div class="card" style="margin-bottom:12px"><b>Quem está usando este aparelho?</b><p class="mute">Assim o app já sugere quem pagou, quem fez e registra quem mexeu em cada item.</p><div class="acts"><button class="btn sm" data-act="sou" data-p="a">Sou ${esc(N('a'))}</button><button class="btn sm" data-act="sou" data-p="b">Sou ${esc(N('b'))}</button></div></div>`:'')+
    (urg.length?`<div class="alerta" role="alert"><b>${urg.length===1?'1 conta precisa de atenção':urg.length+' contas precisam de atenção'}:</b> ${urg.map(x=>esc(x.c.nome)+' ('+esc(x.s.t.toLowerCase())+')').join(', ')}</div>`:'')+
-   `<div class="card hero sd-hero" data-act="saldoDet" role="button" tabindex="0" aria-label="Ver de onde vem o saldo"><div class="lbl">Saldo entre vocês<span class="sd-ver">Ver detalhes ›</span></div><div class="big">${s.v?brl(s.v):'Tudo certo'}</div><div>${esc(s.t)}</div>${s.v?'<div class="acts"><button class="btn sm" data-act="acertar">Acertar contas</button></div>':''}</div>`+
+   `<div class="card hero sd-hero" data-act="saldoDet" role="button" tabindex="0" aria-label="Ver de onde vem o saldo"><div class="lbl">Saldo entre vocês<span class="sd-ver">Ver detalhes ›</span></div><div class="big">${s.v?brlG(s.v):'Tudo certo'}</div><div>${esc(s.t)}</div>${s.v?'<div class="acts"><button class="btn sm" data-act="acertar">Acertar contas</button></div>':''}</div>`+
    `<div class="stats">
-     <button class="card stat" data-go="gastos"><div class="mute" style="margin:0">Gastos em ${esc(nomeMes(m).split(' ')[0])}</div><div class="n">${brl(tot)}</div>${tetoTot?`<div class="bar sm"><i class="${tot>tetoTot?'over':''}" style="width:${Math.min(100,tot/tetoTot*100)}%"></i></div><div class="mute" style="margin:0">${tot>tetoTot?'Passou '+brl(tot-tetoTot)+' do orçamento':'Sobram '+brl(tetoTot-tot)+' do orçamento'}</div>`:''}</button>
+     <button class="card stat" data-go="gastos"><div class="mute" style="margin:0">Gastos em ${esc(nomeMes(m).split(' ')[0])}</div><div class="n"><span>${brlG(tot)}</span></div>${tetoTot?`<div class="bar sm"><i class="${tot>tetoTot?'over':''}" style="width:${Math.min(100,tot/tetoTot*100)}%"></i></div><div class="mute" style="margin:0">${tot>tetoTot?'Passou '+brl(tot-tetoTot)+' do orçamento':'Sobram '+brl(tetoTot-tot)+' do orçamento'}</div>`:''}</button>
      <button class="card stat" data-go="compras"><div class="mute" style="margin:0">Itens para comprar</div><div class="n">${nC}</div>${nF?`<div class="mute" style="margin:0">${nF} da lista fixa</div>`:''}</button>
      <button class="card stat" data-go="casa"><div class="mute" style="margin:0">Tarefas pendentes</div><div class="n">${nT}</div></button>
    </div>`+
@@ -904,7 +964,7 @@ function rTarefas(){
   const l=[...S.tarefas].sort((a,b)=>feita(a)-feita(b)||(a.criado||0)-(b.criado||0));
   const m=mesAtual(),pl={a:0,b:0};S.tarefas.forEach(t=>(t.hist||[]).forEach(x=>{if(String(x.data).startsWith(m)&&pl[x.por]!=null)pl[x.por]++}));
   $('#tBox').innerHTML=(pl.a+pl.b?`<div class="card placar"><span class="mute" style="margin:0">Placar de ${esc(nomeMes(m).split(' ')[0])}</span><div><b>${esc(N('a'))}</b> <span class="pn">${pl.a}</span> × <span class="pn">${pl.b}</span> <b>${esc(N('b'))}</b></div></div>`:'')+
-  (l.length?`<div class="list">${l.map(t=>{const f=feita(t),r=responsavel(t);return`<div class="item${f?' done':''}"><button class="chk${f?' on':''}" data-act="togTarefa" data-id="${esc(t.id)}" aria-label="${f?'Desmarcar':'Concluir'} ${esc(t.titulo)}">${f?'✓':''}</button><button class="main" data-act="editTarefa" data-id="${esc(t.id)}" aria-label="Editar ${esc(t.titulo)}"><b>${esc(t.titulo)}</b><small>${t.quem==='rodizio'?'Revezando · vez de '+esc(N(r)):esc(N(t.quem))} · ${esc(FREQ[t.freq]||'')}${t.feitoEm?' · feita '+esc(dataBR(t.feitoEm))+(t.feitoPor?' por '+esc(N(t.feitoPor)):''):''}</small></button><button class="x" data-act="delTarefa" data-id="${esc(t.id)}" aria-label="Apagar">×</button></div>`}).join('')}</div>`
+  (l.length?`<div class="list">${l.map(t=>{const f=feita(t),r=responsavel(t);return`<div class="item${f?' done':''}"><button class="chk${f?' on':''}" data-act="togTarefa" data-id="${esc(t.id)}" aria-label="${f?'Desmarcar':'Concluir'} ${esc(t.titulo)}">${f?'✓':''}</button><button class="main" data-act="editTarefa" data-id="${esc(t.id)}" aria-label="Editar ${esc(t.titulo)}"><b>${esc(t.titulo)}</b><small class="tgs"><span class="tg">${t.quem==='rodizio'?'↻ Vez de '+esc(N(r)):esc(N(t.quem))}</span><span class="tg">${esc(FREQ[t.freq]||'')}</span>${t.feitoEm?'<span class="tgx">feita '+esc(dataBR(t.feitoEm))+(t.feitoPor?' por '+esc(N(t.feitoPor)):'')+'</span>':''}</small></button><button class="x" data-act="delTarefa" data-id="${esc(t.id)}" aria-label="Apagar">×</button></div>`}).join('')}</div>`
    +(l.some(t=>t.freq==='uma'&&feita(t))?'<div class="acts"><button class="btn sm ghost" data-act="limparTarefas">Limpar concluídas</button></div>':'')
    :'<div class="card empty">Nenhuma tarefa ainda. As tarefas que repetem voltam sozinhas, e no modo “Revezando” a vez passa para o outro a cada vez que alguém conclui.</div>');
 }

@@ -1,6 +1,6 @@
 /* Apartamento 72 — service worker: abre o app mesmo sem internet (dados precisam de conexão). */
-const CACHE = 'ap72-v1';
-const BASE = ['/', '/config.js', '/supabase-db.js', '/vendor/supabase.js', '/manifest.webmanifest', '/icons/icon-192.png'];
+const CACHE = 'ap72-v2';
+const BASE = ['/', '/config.js', '/supabase-db.js', '/vendor/supabase.js', '/manifest.webmanifest', '/icons/icon-192.png', '/fonts/jakarta-latin.woff2'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(BASE)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {
