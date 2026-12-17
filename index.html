@@ -400,6 +400,18 @@ body #ap72-sair{color:var(--mute)}
 .sd-l span{min-width:0}.sd-l b{white-space:nowrap;flex-shrink:0}.sd-tot{font-weight:800;font-size:17px}
 .sd-mais{color:var(--bad)}.sd-menos{color:var(--ok)}
 </style>
+<style id="refino">
+/* REFINO (dez/2026): só os detalhes das listas — caixinha visível, × discreto, etiquetas nas tarefas */
+:root{--tgBg:color-mix(in srgb,var(--blue) 10%,transparent);--tgInk:color-mix(in srgb,var(--blue) 80%,var(--ink))}
+.chk{border-color:color-mix(in srgb,var(--ink) 30%,var(--line));background:color-mix(in srgb,var(--card2) 60%,transparent)}
+.chk.on{background:var(--ok);border-color:var(--ok);color:var(--on)}
+.x{color:color-mix(in srgb,var(--mute) 65%,transparent);font-size:20px;font-weight:400}
+.item{border-top-color:color-mix(in srgb,var(--line) 70%,transparent)}
+.tgs{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px!important}
+.tg{display:inline-flex;align-items:center;font-size:12.5px;font-weight:600;line-height:1;padding:5px 9px;border-radius:99px;background:var(--tgBg);color:var(--tgInk)}
+.tgx{font-size:13px;color:var(--mute)}
+.done .tg{opacity:.6}
+</style>
 </head>
 <body>
 <header><div class="hd">
@@ -904,7 +916,7 @@ function rTarefas(){
   const l=[...S.tarefas].sort((a,b)=>feita(a)-feita(b)||(a.criado||0)-(b.criado||0));
   const m=mesAtual(),pl={a:0,b:0};S.tarefas.forEach(t=>(t.hist||[]).forEach(x=>{if(String(x.data).startsWith(m)&&pl[x.por]!=null)pl[x.por]++}));
   $('#tBox').innerHTML=(pl.a+pl.b?`<div class="card placar"><span class="mute" style="margin:0">Placar de ${esc(nomeMes(m).split(' ')[0])}</span><div><b>${esc(N('a'))}</b> <span class="pn">${pl.a}</span> × <span class="pn">${pl.b}</span> <b>${esc(N('b'))}</b></div></div>`:'')+
-  (l.length?`<div class="list">${l.map(t=>{const f=feita(t),r=responsavel(t);return`<div class="item${f?' done':''}"><button class="chk${f?' on':''}" data-act="togTarefa" data-id="${esc(t.id)}" aria-label="${f?'Desmarcar':'Concluir'} ${esc(t.titulo)}">${f?'✓':''}</button><button class="main" data-act="editTarefa" data-id="${esc(t.id)}" aria-label="Editar ${esc(t.titulo)}"><b>${esc(t.titulo)}</b><small>${t.quem==='rodizio'?'Revezando · vez de '+esc(N(r)):esc(N(t.quem))} · ${esc(FREQ[t.freq]||'')}${t.feitoEm?' · feita '+esc(dataBR(t.feitoEm))+(t.feitoPor?' por '+esc(N(t.feitoPor)):''):''}</small></button><button class="x" data-act="delTarefa" data-id="${esc(t.id)}" aria-label="Apagar">×</button></div>`}).join('')}</div>`
+  (l.length?`<div class="list">${l.map(t=>{const f=feita(t),r=responsavel(t);return`<div class="item${f?' done':''}"><button class="chk${f?' on':''}" data-act="togTarefa" data-id="${esc(t.id)}" aria-label="${f?'Desmarcar':'Concluir'} ${esc(t.titulo)}">${f?'✓':''}</button><button class="main" data-act="editTarefa" data-id="${esc(t.id)}" aria-label="Editar ${esc(t.titulo)}"><b>${esc(t.titulo)}</b><small class="tgs"><span class="tg">${t.quem==='rodizio'?'↻ Vez de '+esc(N(r)):esc(N(t.quem))}</span><span class="tg">${esc(FREQ[t.freq]||'')}</span>${t.feitoEm?'<span class="tgx">feita '+esc(dataBR(t.feitoEm))+(t.feitoPor?' por '+esc(N(t.feitoPor)):'')+'</span>':''}</small></button><button class="x" data-act="delTarefa" data-id="${esc(t.id)}" aria-label="Apagar">×</button></div>`}).join('')}</div>`
    +(l.some(t=>t.freq==='uma'&&feita(t))?'<div class="acts"><button class="btn sm ghost" data-act="limparTarefas">Limpar concluídas</button></div>':'')
    :'<div class="card empty">Nenhuma tarefa ainda. As tarefas que repetem voltam sozinhas, e no modo “Revezando” a vez passa para o outro a cada vez que alguém conclui.</div>');
 }
